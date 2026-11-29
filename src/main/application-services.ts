@@ -889,6 +889,8 @@ async function createMessagingServices({
     issueDiscordRoute: (hostId) => centralAuth.issueDiscordRoute(hostId).pipe(toRemoteWorkflowError),
     issueWebhookRoute: (hostId) => centralAuth.issueWebhookRoute(hostId).pipe(toRemoteWorkflowError),
     issueTelegramRoute: (hostId) => centralAuth.issueTelegramRoute(hostId).pipe(toRemoteWorkflowError),
+    issueIngressTickets: (hostId, routes) =>
+      centralAuth.issueIngressTickets(hostId, routes).pipe(toRemoteWorkflowError),
     issueGitHubRoute,
     queueKey: () => loadIngressQueueKey(join(app.getPath("userData"), INGRESS_QUEUE_KEY_FILE), secretCipher),
     resolveProxy: (url) =>
@@ -3334,6 +3336,9 @@ export async function createApplicationServices({
           );
       }),
     remove: (mcpServerId) => mcpAccessStore.remove(mcpServerId),
+    limitNewServer: (mcpServerId, agents) => mcpAccessStore.limitNewServer(mcpServerId, agents),
+    memberServersLimited: () => mcpAccessStore.memberServersLimited(),
+    limitMemberServers: (limits) => mcpAccessStore.limitMemberServers(limits),
   };
   const remoteDesktopRuntimeCredentials = { username: "openbot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));
@@ -3675,6 +3680,7 @@ export async function createApplicationServices({
     platform: process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux",
     unattended: false,
     remoteDesktopRuntimePaths: remoteDesktopRuntime,
+    systemVersion: process.getSystemVersion(),
     remoteControlPolicy,
     ...(hostedServer || serverModeEnvironment || localServerChild
       ? {}
@@ -4328,7 +4334,7 @@ export async function createApplicationServices({
     Effect.gen(function* () {
       yield* service.initialize({
         heldRoutines: takeRoutineHold(routineHoldFile, (message) => logger.warn(message)),
-        rosterLoaded,
+        rosterLoaded: rosterLoaded.pipe(Effect.andThen(host.limitEarlierMemberMcpServers())),
         beforeProviderStart: Fiber.join(computerUseWarmUp).pipe(Effect.asVoid),
       });
       yield* eventsRuntime.start();
