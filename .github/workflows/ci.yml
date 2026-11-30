@@ -307,6 +307,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:owner-transfer-host-drop
 
+      - name: Run the client home watch E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:client-home-watch
+
+      - name: Run the web hidden host peers E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:web-hidden-host-peers
+
+      - name: Run the browser extension reconnect backoff E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:browser-extension-reconnect-backoff
+
       - name: Run the account service database replica E2E test
         if: ${{ !cancelled() }}
         run: bun run test:d1-replica-reads
@@ -328,6 +340,9 @@ jobs:
             .openbot-build/signal-security-e2e/
             .openbot-build/signal-cross-home/
             .openbot-build/signal-host-home-check/
+            .openbot-build/client-home-watch/
+            .openbot-build/web-hidden-host-peers-e2e/
+            .openbot-build/browser-extension-reconnect-backoff-e2e/
             .openbot-build/signal-handoff/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
@@ -561,6 +576,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:hosted-update-idle-wait
 
+      - name: Run the hosted stuck setup restart E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:hosted-stuck-setup-restart
+
       - name: Run the hosted watchdog E2E test
         if: ${{ !cancelled() }}
         run: bun run test:hosted-watchdog
@@ -660,6 +679,10 @@ jobs:
       - name: Run the Codex warning banner E2E test
         if: ${{ !cancelled() }}
         run: bun run test:codex-warning-banner
+
+      - name: Run the Codex lost steer E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:codex-lost-steer
 
       - name: Run the usage read pacing E2E test
         if: ${{ !cancelled() }}
@@ -1020,6 +1043,7 @@ jobs:
             .openbot-build/agent-create-retry-e2e/
             .openbot-build/update-host-takeover-e2e/
             .openbot-build/hosted-update-idle-wait-e2e/
+            .openbot-build/hosted-stuck-setup-restart-e2e/
             .openbot-build/hosted-watchdog-e2e/
             .openbot-build/messaging-pause-resume-e2e/
             .openbot-build/messaging-discord-access-e2e/
@@ -1044,6 +1068,7 @@ jobs:
             .openbot-build/codex-usage-metering-e2e/
             .openbot-build/codex-usage-reset-e2e/
             .openbot-build/codex-capacity-retry-e2e/
+            .openbot-build/codex-lost-steer-e2e/
             .openbot-build/usage-read-pacing-e2e/
             .openbot-build/routine-fresh-session-e2e/
             .openbot-build/routine-report-failure-e2e/

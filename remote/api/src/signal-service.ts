@@ -12,6 +12,7 @@ import {
   INGRESS_ROUTES_CAPABILITY,
   SIGNAL_GO_AWAY_CAPABILITY,
   SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
+  SIGNAL_HOME_WATCH_CAPABILITY,
   SIGNAL_RESUME_FROM_CAPABILITY,
 } from "@openbot/contracts/signal-protocol/messages";
 import type { SlackRouteTeam } from "@openbot/contracts/signal-protocol/slack-route";
@@ -146,6 +147,7 @@ interface AuthenticatedPeer {
   githubRepositories: string[];
   watchRelay: boolean;
   goAway: boolean;
+  waitsForHost: boolean;
   turnCredentials: { iceServers: IceServer[]; issuedAt: number } | null;
 }
 
@@ -162,6 +164,42 @@ interface SignalDrain {
 }
 
 const CLIENT_GO_AWAY_WINDOW_MS = 5_000;
+const HOME_WATCH_GO_AWAY_WINDOW_MS = 30_000;
+const HOME_WATCH_FORGET_MILLISECONDS = 5 * 60_000;
+
+interface HostWait {
+  since: number;
+  seenAt: number;
+}
+
+function hostWaitKey(claims: RemoteTicketClaims): string {
+  return hostSessionKey(claims.hostId, claims.sessionId);
+}
+
+function hostSessionKey(hostId: string, sessionId: string): string {
+  return `${hostId}\n${sessionId}`;
+}
+
+function clientSessionKey(claims: RemoteTicketClaims): string {
+  return `${claims.userId}\n${claims.hostId}\n${claims.sessionId}`;
+}
+
+function addToIndex(index: Map<string, Set<string>>, key: string, value: string): void {
+  const values = index.get(key);
+  if (values) values.add(value);
+  else index.set(key, new Set([value]));
+}
+
+function removeFromIndex(index: Map<string, Set<string>>, key: string, value: string): void {
+  const values = index.get(key);
+  if (!values) return;
+  values.delete(value);
+  if (values.size === 0) index.delete(key);
+}
+
+function firstInIndex(index: Map<string, Set<string>>, key: string): string | undefined {
+  return index.get(key)?.values().next().value;
+}
 
 function clientGoAwayWindow(drain: SignalDrain): number {
   return Math.min(drain.withinMs, CLIENT_GO_AWAY_WINDOW_MS);
@@ -188,6 +226,8 @@ export const AUTHENTICATION_FAILURE_REASONS = [
   "replayed",
 ] as const;
 type AuthenticationFailureReason = (typeof AUTHENTICATION_FAILURE_REASONS)[number];
+export const AUTHENTICATION_UNAVAILABLE_REASONS = ["ticket", "resume", "sibling"] as const;
+type AuthenticationUnavailableReason = (typeof AUTHENTICATION_UNAVAILABLE_REASONS)[number];
 type AuthenticationStep = "ticket" | "role" | "route" | "revoked" | "replayed";
 
 function authenticationFailureReason(
@@ -205,6 +245,7 @@ export interface SignalMetrics {
   authenticationFailures: number;
   authenticationFailureReasons: Record<AuthenticationFailureReason, number>;
   authenticationUnavailable: number;
+  authenticationUnavailableReasons: Record<AuthenticationUnavailableReason, number>;
   protocolFailures: number;
   relayedMessages: number;
   activeSockets: number;
@@ -240,6 +281,7 @@ export interface SignalServiceOptions {
   hostWaker?: HostWaker | null;
   fork?: (work: Effect.Effect<unknown>) => void;
   isEntry?: () => boolean;
+  homeWatch?: boolean;
 }
 
 class NotEntryError extends Schema.TaggedError<NotEntryError>()("NotEntryError", {}) {}
@@ -424,10 +466,17 @@ export class SignalService {
   readonly #maximumConnectionsPerIp: number;
   readonly #maximumMessagesPerMinute: number;
   readonly #sockets = new Map<string, SignalSocket>();
+  readonly #socketsPerIp = new Map<string, number>();
   readonly #peers = new Map<string, AuthenticatedPeer>();
+  readonly #peersByUser = new Map<string, Set<string>>();
+  readonly #peersByHost = new Map<string, Set<string>>();
+  readonly #clientsBySession = new Map<string, Set<string>>();
+  readonly #clientsByUser = new Map<string, Set<string>>();
   readonly #hosts = new Map<string, Set<string>>();
   readonly #hostSocketSince = new Map<string, number>();
   readonly #hostsHomedElsewhere = new Map<string, number>();
+  readonly #hostWaits = new Map<string, HostWait>();
+  readonly #homeWatch: boolean;
   readonly #slackTeams = new Map<string, string>();
   readonly #slackRouteFloor = new Map<string, number>();
   readonly #telegramChats = new Map<string, string>();
@@ -455,6 +504,9 @@ export class SignalService {
   readonly #isEntry: () => boolean;
   readonly #deliveryLimits: IngressDeliveryLimits;
   readonly #connections = new Map<string, ActiveConnection>();
+  readonly #connectionsByHost = new Map<string, Set<string>>();
+  readonly #connectionsBySession = new Map<string, Set<string>>();
+  readonly #connectionsBySocket = new Map<string, Set<string>>();
   readonly #connectionDropTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #peerExpirationTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #helloTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -468,6 +520,7 @@ export class SignalService {
   #sibling: SignalSibling | null = null;
   #draining = false;
   #lastRatePruneAt = 0;
+  #lastReplayPruneAt = 0;
   #drain: SignalDrain | null = null;
   readonly #metrics: SignalMetrics = {
     acceptedConnections: 0,
@@ -482,6 +535,7 @@ export class SignalService {
       replayed: 0,
     },
     authenticationUnavailable: 0,
+    authenticationUnavailableReasons: { ticket: 0, resume: 0, sibling: 0 },
     protocolFailures: 0,
     relayedMessages: 0,
     activeSockets: 0,
@@ -530,6 +584,7 @@ export class SignalService {
     this.#isEntry = options.isEntry ?? (() => true);
     this.#queue = new IngressQueue(options.routeWaker ?? null, { fork: this.#fork });
     this.#hostWaker = options.hostWaker ?? null;
+    this.#homeWatch = options.homeWatch === true;
   }
 
   get telegram(): SignalTelegram | null {
@@ -562,8 +617,8 @@ export class SignalService {
   }
 
   claimTicket(jti: string, expiresAt: number): boolean {
-    this.#pruneReplayCache();
-    if (this.#usedTicketIds.has(jti)) return false;
+    this.#pruneReplayCacheEachSecond();
+    if (this.#ticketUsed(jti)) return false;
     this.#usedTicketIds.set(jti, expiresAt);
     return true;
   }
@@ -604,7 +659,7 @@ export class SignalService {
   }
 
   refusesTrust(token: { hostId: string; sessionId: string; authEpoch: number }): boolean {
-    return (this.#revokedEpochs.get(token.hostId) ?? 0) > token.authEpoch || this.#revokedSessions.has(token.sessionId);
+    return (this.#revokedEpochs.get(token.hostId) ?? 0) > token.authEpoch || this.#sessionRevoked(token.sessionId);
   }
 
   socketCounts(): SignalSocketCounts {
@@ -635,7 +690,7 @@ export class SignalService {
     for (const peer of this.#peers.values()) {
       if (peer.peer !== "host") continue;
       const group = [peer.socket.id];
-      for (const connection of this.#connections.values()) {
+      for (const connection of this.#socketConnections(peer.socket.id)) {
         if (connection.host.id === peer.socket.id && !grouped.has(connection.client.id))
           group.push(connection.client.id);
       }
@@ -707,6 +762,41 @@ export class SignalService {
     return moved;
   }
 
+  waitingClientHosts(signalId: string, waitingBefore: number): string[] {
+    const forgetBefore = Date.now() - HOME_WATCH_FORGET_MILLISECONDS;
+    for (const [key, wait] of this.#hostWaits) if (wait.seenAt < forgetBefore) this.#hostWaits.delete(key);
+    const hostIds = new Set<string>();
+    for (const peer of this.#peers.values())
+      if (this.#waitsHereForHost(peer, signalId, waitingBefore)) hostIds.add(peer.claims.hostId);
+    return [...hostIds];
+  }
+
+  sendWaitingClientsHome(signalId: string, hostIds: readonly string[], waitingBefore: number): number {
+    const homedElsewhere = new Set(hostIds);
+    let sent = 0;
+    for (const peer of this.#peers.values()) {
+      if (!homedElsewhere.has(peer.claims.hostId) || !this.#waitsHereForHost(peer, signalId, waitingBefore)) continue;
+      this.#send(peer.socket, { type: "go-away", version: 1, withinMs: HOME_WATCH_GO_AWAY_WINDOW_MS });
+      sent += 1;
+    }
+    return sent;
+  }
+
+  #waitsHereForHost(peer: AuthenticatedPeer, signalId: string, waitingBefore: number): boolean {
+    if (peer.peer !== "client" || !peer.goAway || !peer.waitsForHost || peer.connectionId !== null) return false;
+    if (peer.claims.signal !== undefined && peer.claims.signal !== signalId) return false;
+    const wait = this.#hostWaits.get(hostWaitKey(peer.claims));
+    return wait !== undefined && wait.since <= waitingBefore && this.#currentHost(peer.claims.hostId) === null;
+  }
+
+  #rememberHostWait(peer: AuthenticatedPeer): void {
+    const key = hostWaitKey(peer.claims);
+    const now = Date.now();
+    const wait = this.#hostWaits.get(key);
+    if (wait) wait.seenAt = now;
+    else this.#hostWaits.set(key, { since: now, seenAt: now });
+  }
+
   #homedElsewhere(hostId: string): boolean {
     const until = this.#hostsHomedElsewhere.get(hostId);
     if (until === undefined) return false;
@@ -741,8 +831,7 @@ export class SignalService {
       this.#fail(socket, "rate_limited", "Too many remote connections from this address.", 1008);
       return false;
     }
-    this.#sockets.set(socket.id, socket);
-    this.#metrics.activeSockets = this.#sockets.size;
+    this.#addSocket(socket);
     const timer = setTimeout(() => {
       this.#helloTimers.delete(socket.id);
       if (this.#sockets.has(socket.id) && !this.#peers.has(socket.id)) {
@@ -867,16 +956,13 @@ export class SignalService {
 
   readonly disconnect = Effect.fn("Signal.disconnect")((socket: SignalSocket) =>
     Effect.gen({ self: this }, function* () {
-      this.#sockets.delete(socket.id);
+      this.#removeSocket(socket.id);
       this.#hostSocketSince.delete(socket.id);
       const peer = this.#peers.get(socket.id);
       this.#clearPeerExpiration(socket.id);
       this.#clearHelloTimer(socket.id);
-      if (!peer) {
-        this.#metrics.activeSockets = this.#sockets.size;
-        return;
-      }
-      this.#peers.delete(socket.id);
+      if (!peer) return;
+      this.#removePeer(socket.id);
       if (peer.peer === "host") {
         const hostSockets = this.#hosts.get(peer.claims.hostId);
         hostSockets?.delete(socket.id);
@@ -903,8 +989,8 @@ export class SignalService {
         }
         if (this.#watchRelays.get(peer.claims.hostId) === socket.id) {
           this.#watchRelays.delete(peer.claims.hostId);
-          for (const other of this.#peers.values()) {
-            if (other.peer === "ingress" && other.watchRelay && other.claims.hostId === peer.claims.hostId)
+          for (const other of this.#hostPeers(peer.claims.hostId)) {
+            if (other.peer === "ingress" && other.watchRelay)
               this.#watchRelays.set(peer.claims.hostId, other.socket.id);
           }
         }
@@ -922,22 +1008,19 @@ export class SignalService {
         }
         if (peer.discordSession) this.#discordSessions.delete(peer.discordSession);
       }
-      for (const connection of [...this.#connections.values()]) {
-        if (connection.client.id !== socket.id && connection.host.id !== socket.id) continue;
+      for (const connection of this.#socketConnections(socket.id)) {
         if (connection.client.id === socket.id) {
           this.#scheduleConnectionDrop(connection);
           continue;
         }
         this.#clearConnectionDrop(connection.id);
-        this.#connections.delete(connection.id);
+        this.#removeConnection(connection.id);
         const clientPeer = this.#peers.get(connection.client.id);
         if (clientPeer) {
           clientPeer.connectionId = null;
           clientPeer.releasedConnectionId = connection.id;
         }
       }
-      this.#metrics.activePeerConnections = this.#connections.size;
-      this.#metrics.activeSockets = this.#sockets.size;
       if (peer.peer === "host") {
         const replacement = this.#currentHost(peer.claims.hostId);
         if (replacement) yield* this.#restoreWaitingClients(replacement);
@@ -954,9 +1037,7 @@ export class SignalService {
   }
 
   #notifyAccount(userId: string, type: "account-profile-changed" | "account-servers-changed"): void {
-    for (const peer of this.#peers.values()) {
-      if (peer.claims.userId === userId) this.#send(peer.socket, { type, version: 1 });
-    }
+    for (const peer of this.#userPeers(userId)) this.#send(peer.socket, { type, version: 1 });
   }
 
   revoke(hostId: string, authEpoch: number): void {
@@ -964,14 +1045,12 @@ export class SignalService {
     if (authEpoch <= current) return;
     this.#revokedEpochs.set(hostId, authEpoch);
     this.#tokens.revokeHost?.(hostId, authEpoch);
-    for (const connection of [...this.#connections.values()]) {
+    for (const connection of this.#hostConnections(hostId)) {
       const host = this.#peers.get(connection.host.id);
-      if (connection.hostId === hostId && host && host.claims.authEpoch < authEpoch) {
-        this.#dropConnection(connection.id, connection.client.id);
-      }
+      if (host && host.claims.authEpoch < authEpoch) this.#dropConnection(connection.id, connection.client.id);
     }
-    for (const peer of [...this.#peers.values()]) {
-      if (peer.claims.hostId !== hostId || peer.claims.authEpoch >= authEpoch) continue;
+    for (const peer of this.#hostPeers(hostId)) {
+      if (peer.claims.authEpoch >= authEpoch) continue;
       if (peer.connectionId) this.#dropConnection(peer.connectionId, peer.socket.id);
       this.#fail(peer.socket, "session_revoked", "Remote access was revoked.", 1008);
     }
@@ -1130,10 +1209,13 @@ export class SignalService {
   }
 
   #sendEndedHostSessions(host: AuthenticatedPeer): void {
-    this.#pruneReplayCache();
-    const sessions = this.#endedHostSessions.get(host.claims.hostId);
-    if (!sessions || sessions.size === 0) return;
-    this.#send(host.socket, { type: "sessions-ended", version: 1, sessionIds: [...sessions.keys()] });
+    const nowSeconds = Math.floor(Date.now() / 1_000);
+    this.#pruneReplayCacheEachSecond(nowSeconds);
+    const sessionIds: string[] = [];
+    for (const [sessionId, expiresAt] of this.#endedHostSessions.get(host.claims.hostId) ?? [])
+      if (expiresAt > nowSeconds) sessionIds.push(sessionId);
+    if (sessionIds.length === 0) return;
+    this.#send(host.socket, { type: "sessions-ended", version: 1, sessionIds });
   }
 
   readonly deliverSlack = Effect.fn("Signal.deliverSlack")((appId: string, teamId: string, delivery: SlackDelivery) => {
@@ -1550,9 +1632,7 @@ export class SignalService {
         expiresAt: now + TELEGRAM_ROUTE_TTL_SECONDS * 1_000,
       });
       let ingress: AuthenticatedPeer | null = null;
-      for (const peer of this.#peers.values()) {
-        if (peer.peer === "ingress" && peer.claims.hostId === link.hostId) ingress = peer;
-      }
+      for (const peer of this.#hostPeers(link.hostId)) if (peer.peer === "ingress") ingress = peer;
       if (ingress) {
         this.#telegramChats.set(route, ingress.socket.id);
         ingress.telegramChats.push(route);
@@ -1668,8 +1748,8 @@ export class SignalService {
   #sendClientsGoAway(hostId: string): void {
     const drain = this.#drain;
     if (!drain?.hostIds.has(hostId)) return;
-    for (const peer of this.#peers.values()) {
-      if (peer.peer === "client" && peer.goAway && peer.claims.hostId === hostId)
+    for (const peer of this.#hostPeers(hostId)) {
+      if (peer.peer === "client" && peer.goAway)
         this.#send(peer.socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(drain) });
     }
   }
@@ -1752,6 +1832,7 @@ export class SignalService {
     return {
       ...this.#metrics,
       authenticationFailureReasons: { ...this.#metrics.authenticationFailureReasons },
+      authenticationUnavailableReasons: { ...this.#metrics.authenticationUnavailableReasons },
       webhookAnswers: { ...this.#metrics.webhookAnswers },
       activeSockets: this.#sockets.size,
       activePeerConnections: this.#connections.size,
@@ -1773,6 +1854,7 @@ export class SignalService {
         let usedInitialTicket = true;
         let step: AuthenticationStep = "ticket";
         let initialTicketReason: AuthenticationFailureReason | undefined;
+        let unavailableReason: AuthenticationUnavailableReason = "ticket";
         const authentication = yield* Effect.gen({ self: this }, function* () {
           const initial = yield* Effect.gen({ self: this }, function* () {
             const claims = yield* tokens.verifyTicket(message.token);
@@ -1786,6 +1868,7 @@ export class SignalService {
             if (initial.failure._tag === "RemoteTokenUnavailableError") return yield* initial.failure;
             usedInitialTicket = false;
             initialTicketReason = initial.failure.reason;
+            unavailableReason = "resume";
             claims = yield* tokens.verifyResumeToken(message.token);
           } else claims = initial.success;
           if (!claims.signal && !this.#isEntry()) return yield* new NotEntryError();
@@ -1873,12 +1956,13 @@ export class SignalService {
           if (this.#isRevoked(claims))
             return yield* new RemoteTokenError({ message: "Revoked ticket or ended session." });
           step = "replayed";
-          this.#pruneReplayCache();
-          if (usedInitialTicket && this.#usedTicketIds.has(claims.jti))
+          this.#pruneReplayCacheEachSecond();
+          if (usedInitialTicket && this.#ticketUsed(claims.jti))
             return yield* new RemoteTokenError({ message: "Ticket was already used." });
           const sibling = this.#sibling;
           if (usedInitialTicket && sibling) {
             this.#usedTicketIds.set(claims.jti, claims.exp);
+            unavailableReason = "sibling";
             if (!(yield* sibling.claimTicket(claims)))
               return yield* new RemoteTokenError({ message: "Ticket was already used." });
           }
@@ -1901,6 +1985,7 @@ export class SignalService {
           const failure = authentication.failure;
           if (failure._tag === "RemoteTokenUnavailableError" && !this.#isRevoked(failure)) {
             this.#metrics.authenticationUnavailable += 1;
+            this.#metrics.authenticationUnavailableReasons[unavailableReason] += 1;
             socket.close(1013, "The account service is unavailable.");
             return;
           }
@@ -1957,12 +2042,12 @@ export class SignalService {
           ),
           watchRelay: message.peer === "ingress" && message.watchRelay === true,
           goAway: message.peer !== "ingress" && message.goAway === true,
+          waitsForHost: message.peer === "client" && message.waitForHost === true,
           turnCredentials: null,
         };
-        this.#peers.set(socket.id, peer);
+        this.#addPeer(peer);
         this.#schedulePeerExpiration(peer);
         this.#metrics.acceptedConnections += 1;
-        this.#metrics.activeSockets = this.#sockets.size;
         if (message.peer === "ingress") {
           for (const team of slackRoute.teams) {
             const route = slackRouteKey(team.appId, team.id);
@@ -2044,7 +2129,7 @@ export class SignalService {
           )) {
             hostSockets.delete(socketId);
             this.#hostSocketSince.delete(socketId);
-            this.#peers.delete(socketId);
+            this.#removePeer(socketId);
             this.#clearPeerExpiration(socketId);
             this.#sockets.get(socketId)?.close(1013, "Host has too many Signal connections.");
           }
@@ -2068,25 +2153,25 @@ export class SignalService {
         if (!host && message.waitForHost === true) {
           if (replaced && peer.resumed) peer.releasedConnectionId = replaced.releasedConnectionId;
           if (replaced && this.#peers.has(replaced.socket.id)) this.#replaceClientPeer(replaced);
-          this.#send(socket, { type: "host-waiting", version: 1, resumeToken });
+          if (peer.goAway && this.#homeWatch) this.#rememberHostWait(peer);
+          this.#send(socket, {
+            type: "host-waiting",
+            version: 1,
+            resumeToken,
+            ...(peer.goAway && this.#homeWatch ? { capabilities: [SIGNAL_HOME_WATCH_CAPABILITY] } : {}),
+          });
           if (peer.goAway && this.#drain?.hostIds.has(claims.hostId))
             this.#send(socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(this.#drain) });
           return;
         }
         if (!host) {
-          this.#peers.delete(socket.id);
-          this.#metrics.activeSockets = this.#sockets.size;
+          this.#removePeer(socket.id);
           this.#fail(socket, "host_unavailable", "The host is offline.", 1013);
           return;
         }
         const existing = this.#connectionForSession(claims.hostId, claims.sessionId);
-        if (
-          !host.multiplex &&
-          [...this.#connections.values()].some(
-            (connection) => connection.hostId === claims.hostId && connection !== existing,
-          )
-        ) {
-          this.#peers.delete(socket.id);
+        if (!host.multiplex && this.#hostConnectionCount(claims.hostId) > (existing === null ? 0 : 1)) {
+          this.#removePeer(socket.id);
           this.#clearPeerExpiration(socket.id);
           this.#fail(socket, "host_busy", "The host already has an active remote session.", 1013);
           return;
@@ -2095,14 +2180,14 @@ export class SignalService {
         if (replaced && this.#peers.has(replaced.socket.id)) this.#replaceClientPeer(replaced);
         const connectionId = randomIdentifier();
         peer.connectionId = connectionId;
-        this.#connections.set(connectionId, {
+        this.#hostWaits.delete(hostWaitKey(claims));
+        this.#addConnection({
           id: connectionId,
           hostId: claims.hostId,
           sessionId: claims.sessionId,
           client: socket,
           host: host.socket,
         });
-        this.#metrics.activePeerConnections = this.#connections.size;
         this.#send(socket, {
           type: "ready",
           version: 1,
@@ -2234,38 +2319,118 @@ export class SignalService {
     return current;
   }
 
-  #connectionForSession(hostId: string, sessionId: string): ActiveConnection | null {
-    for (const connection of this.#connections.values()) {
-      if (connection.hostId === hostId && connection.sessionId === sessionId) return connection;
+  #addSocket(socket: SignalSocket): void {
+    this.#sockets.set(socket.id, socket);
+    this.#socketsPerIp.set(socket.ip, this.#socketIpCount(socket.ip) + 1);
+    this.#metrics.activeSockets = this.#sockets.size;
+  }
+
+  #removeSocket(socketId: string): void {
+    const socket = this.#sockets.get(socketId);
+    if (!socket) return;
+    this.#sockets.delete(socketId);
+    const remaining = this.#socketIpCount(socket.ip) - 1;
+    if (remaining > 0) this.#socketsPerIp.set(socket.ip, remaining);
+    else this.#socketsPerIp.delete(socket.ip);
+    this.#metrics.activeSockets = this.#sockets.size;
+  }
+
+  #addPeer(peer: AuthenticatedPeer): void {
+    this.#peers.set(peer.socket.id, peer);
+    addToIndex(this.#peersByUser, peer.claims.userId, peer.socket.id);
+    addToIndex(this.#peersByHost, peer.claims.hostId, peer.socket.id);
+    if (peer.peer !== "client") return;
+    addToIndex(this.#clientsBySession, clientSessionKey(peer.claims), peer.socket.id);
+    addToIndex(this.#clientsByUser, peer.claims.userId, peer.socket.id);
+  }
+
+  #removePeer(socketId: string): void {
+    const peer = this.#peers.get(socketId);
+    if (!peer) return;
+    this.#peers.delete(socketId);
+    removeFromIndex(this.#peersByUser, peer.claims.userId, socketId);
+    removeFromIndex(this.#peersByHost, peer.claims.hostId, socketId);
+    if (peer.peer !== "client") return;
+    removeFromIndex(this.#clientsBySession, clientSessionKey(peer.claims), socketId);
+    removeFromIndex(this.#clientsByUser, peer.claims.userId, socketId);
+  }
+
+  #addConnection(connection: ActiveConnection): void {
+    this.#connections.set(connection.id, connection);
+    addToIndex(this.#connectionsByHost, connection.hostId, connection.id);
+    addToIndex(this.#connectionsBySession, hostSessionKey(connection.hostId, connection.sessionId), connection.id);
+    addToIndex(this.#connectionsBySocket, connection.client.id, connection.id);
+    addToIndex(this.#connectionsBySocket, connection.host.id, connection.id);
+    this.#metrics.activePeerConnections = this.#connections.size;
+  }
+
+  #removeConnection(connectionId: string): void {
+    const connection = this.#connections.get(connectionId);
+    if (!connection) return;
+    this.#connections.delete(connectionId);
+    removeFromIndex(this.#connectionsByHost, connection.hostId, connectionId);
+    removeFromIndex(this.#connectionsBySession, hostSessionKey(connection.hostId, connection.sessionId), connectionId);
+    removeFromIndex(this.#connectionsBySocket, connection.client.id, connectionId);
+    removeFromIndex(this.#connectionsBySocket, connection.host.id, connectionId);
+    this.#metrics.activePeerConnections = this.#connections.size;
+  }
+
+  #indexedPeers(index: Map<string, Set<string>>, key: string): AuthenticatedPeer[] {
+    const peers: AuthenticatedPeer[] = [];
+    for (const socketId of index.get(key) ?? []) {
+      const peer = this.#peers.get(socketId);
+      if (peer) peers.push(peer);
     }
-    return null;
+    return peers;
+  }
+
+  #indexedConnections(index: Map<string, Set<string>>, key: string): ActiveConnection[] {
+    const connections: ActiveConnection[] = [];
+    for (const connectionId of index.get(key) ?? []) {
+      const connection = this.#connections.get(connectionId);
+      if (connection) connections.push(connection);
+    }
+    return connections;
+  }
+
+  #userPeers(userId: string): AuthenticatedPeer[] {
+    return this.#indexedPeers(this.#peersByUser, userId);
+  }
+
+  #hostPeers(hostId: string): AuthenticatedPeer[] {
+    return this.#indexedPeers(this.#peersByHost, hostId);
+  }
+
+  #hostConnections(hostId: string): ActiveConnection[] {
+    return this.#indexedConnections(this.#connectionsByHost, hostId);
+  }
+
+  #hostConnectionCount(hostId: string): number {
+    return this.#connectionsByHost.get(hostId)?.size ?? 0;
+  }
+
+  #socketConnections(socketId: string): ActiveConnection[] {
+    return this.#indexedConnections(this.#connectionsBySocket, socketId);
+  }
+
+  #connectionForSession(hostId: string, sessionId: string): ActiveConnection | null {
+    const connectionId = firstInIndex(this.#connectionsBySession, hostSessionKey(hostId, sessionId));
+    return (connectionId === undefined ? undefined : this.#connections.get(connectionId)) ?? null;
   }
 
   #clientForSession(claims: RemoteTicketClaims): AuthenticatedPeer | null {
-    for (const peer of this.#peers.values()) {
-      if (
-        peer.peer === "client" &&
-        peer.claims.userId === claims.userId &&
-        peer.claims.hostId === claims.hostId &&
-        peer.claims.sessionId === claims.sessionId
-      )
-        return peer;
-    }
-    return null;
+    const socketId = firstInIndex(this.#clientsBySession, clientSessionKey(claims));
+    return (socketId === undefined ? undefined : this.#peers.get(socketId)) ?? null;
   }
 
   readonly #restoreWaitingClients = Effect.fn("Signal.restoreWaitingClients")((host: AuthenticatedPeer) =>
     Effect.gen({ self: this }, function* () {
       const tokens = yield* SignalTokens;
-      const clients = [...this.#peers.values()].filter(
-        (peer) => peer.peer === "client" && peer.claims.hostId === host.claims.hostId && peer.connectionId === null,
+      const clients = this.#hostPeers(host.claims.hostId).filter(
+        (peer) => peer.peer === "client" && peer.connectionId === null,
       );
       for (const client of clients) {
-        if (
-          !host.multiplex &&
-          [...this.#connections.values()].some((connection) => connection.hostId === host.claims.hostId)
-        )
-          return;
+        if (!host.multiplex && this.#hostConnectionCount(host.claims.hostId) > 0) return;
         const released = client.releasedConnectionId;
         client.releasedConnectionId = null;
         if (released && !host.resumed) {
@@ -2277,14 +2442,14 @@ export class SignalService {
         if (this.#peers.get(client.socket.id) !== client || client.connectionId !== null) continue;
         const connectionId = randomIdentifier();
         client.connectionId = connectionId;
-        this.#connections.set(connectionId, {
+        this.#hostWaits.delete(hostWaitKey(client.claims));
+        this.#addConnection({
           id: connectionId,
           hostId: host.claims.hostId,
           sessionId: client.claims.sessionId,
           client: client.socket,
           host: host.socket,
         });
-        this.#metrics.activePeerConnections = this.#connections.size;
         this.#send(client.socket, {
           type: "ready",
           version: 1,
@@ -2311,41 +2476,39 @@ export class SignalService {
 
   #replaceClientSignal(connection: ActiveConnection): void {
     this.#clearConnectionDrop(connection.id);
-    this.#connections.delete(connection.id);
+    this.#removeConnection(connection.id);
     const previous = this.#peers.get(connection.client.id);
     if (previous) this.#replaceClientPeer(previous);
   }
 
   #replaceClientPeer(peer: AuthenticatedPeer): void {
-    this.#peers.delete(peer.socket.id);
+    this.#removePeer(peer.socket.id);
     this.#clearPeerExpiration(peer.socket.id);
     peer.socket.close(4000, "Remote session resumed");
   }
 
   #releaseHostClients(hostSocketId: string): void {
-    for (const connection of [...this.#connections.values()]) {
+    for (const connection of this.#socketConnections(hostSocketId)) {
       if (connection.host.id !== hostSocketId) continue;
       this.#clearConnectionDrop(connection.id);
-      this.#connections.delete(connection.id);
+      this.#removeConnection(connection.id);
       const clientPeer = this.#peers.get(connection.client.id);
       if (clientPeer) {
         clientPeer.connectionId = null;
         clientPeer.releasedConnectionId = connection.id;
       }
     }
-    this.#metrics.activePeerConnections = this.#connections.size;
   }
 
   #dropConnection(connectionId: string, sourceSocketId: string): void {
     const connection = this.#connections.get(connectionId);
     if (!connection) return;
     this.#clearConnectionDrop(connectionId);
-    this.#connections.delete(connectionId);
+    this.#removeConnection(connectionId);
     const target = connection.client.id === sourceSocketId ? connection.host : connection.client;
     this.#send(target, { type: "disconnect", version: 1, connectionId });
     const clientPeer = this.#peers.get(connection.client.id);
     if (clientPeer) clientPeer.connectionId = null;
-    this.#metrics.activePeerConnections = this.#connections.size;
   }
 
   #schedulePeerExpiration(peer: AuthenticatedPeer): void {
@@ -2409,17 +2572,13 @@ export class SignalService {
   }
 
   #userClientCount(userId: string, exceptSocketId?: string): number {
-    let total = 0;
-    for (const peer of this.#peers.values()) {
-      if (peer.peer === "client" && peer.claims.userId === userId && peer.socket.id !== exceptSocketId) total += 1;
-    }
-    return total;
+    const clients = this.#clientsByUser.get(userId);
+    if (!clients) return 0;
+    return exceptSocketId !== undefined && clients.has(exceptSocketId) ? clients.size - 1 : clients.size;
   }
 
   #socketIpCount(ip: string): number {
-    let total = 0;
-    for (const socket of this.#sockets.values()) if (socket.ip === ip) total += 1;
-    return total;
+    return this.#socketsPerIp.get(ip) ?? 0;
   }
 
   #acceptMessage(socket: SignalSocket, now = Date.now()): boolean {
@@ -2450,7 +2609,23 @@ export class SignalService {
     return current.count <= limit;
   }
 
+  #ticketUsed(jti: string, nowSeconds = Math.floor(Date.now() / 1_000)): boolean {
+    const expiresAt = this.#usedTicketIds.get(jti);
+    return expiresAt !== undefined && expiresAt > nowSeconds;
+  }
+
+  #sessionRevoked(sessionId: string, nowSeconds = Math.floor(Date.now() / 1_000)): boolean {
+    const expiresAt = this.#revokedSessions.get(sessionId);
+    return expiresAt !== undefined && expiresAt > nowSeconds;
+  }
+
+  #pruneReplayCacheEachSecond(nowSeconds = Math.floor(Date.now() / 1_000)): void {
+    if (nowSeconds <= this.#lastReplayPruneAt) return;
+    this.#pruneReplayCache(nowSeconds);
+  }
+
   #pruneReplayCache(nowSeconds = Math.floor(Date.now() / 1_000)): void {
+    this.#lastReplayPruneAt = nowSeconds;
     for (const [jti, expiresAt] of this.#usedTicketIds) if (expiresAt <= nowSeconds) this.#usedTicketIds.delete(jti);
     for (const [sessionId, expiresAt] of this.#revokedSessions) {
       if (expiresAt <= nowSeconds) this.#revokedSessions.delete(sessionId);
@@ -2475,7 +2650,7 @@ export class SignalService {
 
   #isRevoked(claims: { hostId: string; sessionId: string; role: string; authEpoch: number }): boolean {
     if ((this.#revokedEpochs.get(claims.hostId) ?? 0) > claims.authEpoch) return true;
-    return claims.role !== "host" && this.#revokedSessions.has(claims.sessionId);
+    return claims.role !== "host" && this.#sessionRevoked(claims.sessionId);
   }
 
   #fail(socket: SignalSocket, code: SignalErrorCode, message: string, closeCode?: number): void {
