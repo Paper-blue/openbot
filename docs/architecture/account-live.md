@@ -27,7 +27,9 @@ socket, a change shows in about 1 s, and the timers run once an hour as a fallba
 | Desktop main process | `src/main/account-live-connection.ts`, `src/main/application-services.ts` |
 | Web client | `src/renderer/src/features/web-client/web-account-live.ts`, `web-client-context.tsx` |
 | Mobile | `apps/mobile/src/features/auth/model/mobile-account-live.ts`, `mobile-session-context.tsx` |
-| E2E | `apps/auth-api/scripts/account-live-e2e.ts` (`bun run test:account-live`) |
+| Presence router (known host, `online` spread) | `packages/team-client/src/account-live-presence.ts` |
+| Presence in the clients | `src/main/remote-server-manager.ts`, `src/main/remote-server-event-stream.ts`, `web-host-connections.ts`, `packages/team-client/src/remote-recovery.ts`, `apps/mobile/src/features/workspace/context/mobile-workspace-context.tsx` |
+| E2E | `apps/auth-api/scripts/account-live-e2e.ts` (`bun run test:account-live`), `scripts/account-live-presence-client-e2e.ts` (`bun run test:account-live-presence-client`) |
 
 ## Flow
 
@@ -170,7 +172,8 @@ That is a separate decision.
 ## Host presence
 
 A host can keep a socket open to its `HostState` object, so that members learn in less than 5 s
-that the host went offline. This part is on the server only; no released host or client uses it yet.
+that the host went offline. The host side is in `src/main/host-live-connection.ts` (see [Host client](#host-client)).
+The desktop, web and mobile clients use presence (see [Presence client](#presence-client)).
 
 Route and setting:
 
@@ -180,7 +183,9 @@ Route and setting:
   credential.
 - The Worker setting `HOST_LIVE_MODE` turns the route on (`on`). When it is not `on`, or the
   `HOST_STATE` binding is missing, the route answers 404. A request that is not GET gets 405, and a
-  request that is not a WebSocket upgrade gets 426.
+  request that is not a WebSocket upgrade gets 426. It is `on` in the production `vars` of
+  `apps/auth-api/wrangler.jsonc`. The preview and test Workers do not set it. To stop it, remove the
+  setting: the route answers 404 again, and hosts try again after 22.5 min to 37.5 min.
 - The object accepts the socket with hibernation, and answers `ping` with `pong` with no wake-up. It
   keeps at most 4 sockets for each host and closes the oldest.
 
@@ -242,3 +247,68 @@ and the released decoder in the local Worker, and writes `.openbot-build/host-li
 It checks: mode off gives 404; no token, a bad token and a session token give 401; `offline` arrives
 in less than 5 s (about 3.0 s); a reconnect in less than 3 s sends nothing; the row counts above; a
 socket without the cap and a user who is not a member get nothing; the old client keeps its version.
+
+### Host client
+
+`HostLiveConnection` (`src/main/host-live-connection.ts`) is an Effect service with its own managed
+runtime. `application-services.ts` builds it after the host service, and the teardown step
+`hostLive` (89, before `host` at 90) disposes it. A desktop and a hosted server use the same code.
+It needs no window.
+
+- It holds one socket while the local host is `online` and the account has a machine credential for
+  the host ID (`hostSiteCredential`). A client that only joins servers has no `online` host, so it
+  opens no socket. The URL is `hostLivePath(hostId)` on the account API origin
+  (`resolveApiUrl("/")`), with `ws:` or `wss:`. The proxy comes from the Electron session, as for
+  the Signal ingress socket.
+- Each host status change and each account change reads the target again. A new host ID or a new
+  credential opens a new socket. A sign-in or sign-out change starts again, also after a refusal.
+- After a close of an open socket, it connects again after 0.5 s to 2.5 s. This must stay less than
+  the 3 s offline delay: a Worker deploy closes all sockets at the same time, and a slow reconnect
+  sends a false `offline` to each member. The jitter spreads the `assertHostCredential` reads.
+- A socket that closes in less than 30 s after it opened counts as a failure for the next close.
+  A failed open (no `open` event) also counts. Each failure doubles the delay, from 1 s to 2 s at
+  the first failure up to 2.5 min to 5 min.
+- It sends `ping` each 30 s. With no `pong` in 10 s, it terminates the socket and connects again.
+- 404 (mode off): it tries again after 22.5 min to 37.5 min, or at the next sign-in change or app
+  start. 401 or 403: it stops until the credential, the host ID or the sign-in state changes.
+- Sign-out, a removed host (no `online` status or no credential) and app shutdown close the socket
+  with code 1000. The object then sends `offline` after 3 s.
+- The logs contain no credential, no URL and no header.
+
+Known gaps: a silent network loss on the host is found only by the missing `pong`, after 30 s to
+40 s. The server side has the gap in [Host presence](#host-presence). Three closes in sequence, each
+less than 30 s after its open, can wait more than 3 s and send a false `offline`.
+
+`bun run test:host-live-client` (`scripts/host-live-client-e2e.ts`) drives the real service against
+a local Bun WebSocket server and writes `.openbot-build/host-live-client/report.json`. It checks the
+path and the bearer, the reconnect delay after a server close, ping and pong, the backoff after
+failed opens, 404, 401, 403, a new credential, sign-out and shutdown. CI runs it in the Signal E2E
+job.
+
+### Presence client
+
+The shared client opens `/v1/live?caps=presence` (`accountLivePresenceUrl`), keeps the newest `at`
+for each host, and gives each newer message to the `presence` callback. `createHostPresenceRouter`
+ignores a host that the user does not have, calls `offline` at once, and calls `online` after a
+random delay of 0 to 1 s, so that the members of one host do not all connect at the same time.
+
+- `offline` for a joined server that is not connected shows the existing offline state ("The host
+  is offline.") and slows the reconnects. The desktop uses its offline delay (5 min, 15 min while
+  the app is not focused) until `online`, app focus, a wake, a server select, a directory change or
+  a transport connect. Web and mobile (`hostOffline` in `remote-recovery.ts`) wait 5 min after the
+  last attempt until `online`, a refresh, a foreground, a network change or a successful connect.
+- `online` starts a reconnect at once (after the spread). The desktop skips it when the server is
+  connected or the Signal room already waits for the host.
+- When the client is connected over Signal, `offline` changes nothing: the Signal peer connection is
+  the source of truth. The desktop also ignores `offline` while a hosted server sleeps, wakes or
+  starts, while a host restarts, and while reconnects are suspended.
+- Presence never lists the servers again and never loads the owner transfers.
+- There is no host capability gate: an old host never opens the host socket, so its members get no
+  presence, and an old client does not send the cap, so it gets none.
+
+`bun run test:account-live-presence-client` (`scripts/account-live-presence-client-e2e.ts`) drives
+the shared client, the desktop account live connection and `RemoteServerManager` against a local Bun
+server, and the shared recovery and router directly. It writes
+`.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
+and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
+no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.
