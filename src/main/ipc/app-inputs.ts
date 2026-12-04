@@ -3,6 +3,7 @@ import type {
   AgentDefaults,
   AgentDockAction,
   AgentDockDragPhase,
+  AgentDockExtent,
   AgentDockInputRect,
   AgentDockPresentation,
   AgentMemoryLimitPreference,
@@ -18,9 +19,11 @@ import type {
   ChatBackgroundColor,
   ChatWindowTarget,
   DeleteHostedSiteInput,
+  DeleteLibrarySkillsInput,
   DynamicIslandAction,
   DynamicIslandPreference,
   DynamicIslandPresentation,
+  EmailWindowTarget,
   ExternalDestination,
   ExternalLinkPreference,
   HostUpdateSettingsChange,
@@ -62,6 +65,7 @@ import {
   isAgentDefaults,
   isAgentDockAction,
   isAgentDockDragPhase,
+  isAgentDockExtent,
   isAgentDockInputRegion,
   isAgentDockInteractive,
   isAgentDockPresentation,
@@ -89,6 +93,7 @@ import {
   isMemoryReviewInterval,
   isRemoteNetworkRoute,
   isSkillCategory,
+  LIBRARY_SKILL_DELETE_LIMIT,
   MAC_AUTOMATION_TARGETS,
   QUIT_GUARDS,
   RENDERER_TIMING_LIMITS,
@@ -177,6 +182,11 @@ export function parseMemoryReviewPreference(input: unknown): MemoryReviewPrefere
 export function parseChatWindowTarget(input: unknown): ChatWindowTarget {
   if (!isDynamicRecord(input)) throw new Error("A chat is required.");
   return { serverId: requireString(input.serverId, "Server"), agentId: requireString(input.agentId, "Agent") };
+}
+
+export function parseEmailWindowTarget(input: unknown): EmailWindowTarget {
+  if (!isDynamicRecord(input)) throw new Error("A server is required.");
+  return { serverId: requireString(input.serverId, "Server") };
 }
 
 export function parseExternalLinkPreference(input: unknown): ExternalLinkPreference {
@@ -372,6 +382,11 @@ export function parseAgentDockInputRegion(input: unknown): AgentDockInputRect[] 
   throw new Error("Agent dock input region is invalid.");
 }
 
+export function parseAgentDockExtent(input: unknown): AgentDockExtent | null {
+  if (isAgentDockExtent(input)) return input;
+  throw new Error("Agent dock extent is invalid.");
+}
+
 export function parseDynamicIslandXWayland(input: unknown): SetAgentDockXWaylandInput {
   if (isAgentDockXWayland(input)) return input;
   throw new Error("Dynamic Island XWayland state is required.");
@@ -440,6 +455,7 @@ export function parseExternalDestination(input: unknown): ExternalDestination {
     input !== "grok-bot-export" &&
     input !== "hosted-server-contact" &&
     input !== "download" &&
+    input !== "chrome-extension" &&
     input !== "mac-screen-recording"
   ) {
     throw new Error("Unknown external destination.");
@@ -547,6 +563,17 @@ export function parseUninstallSkill(input: unknown): UninstallSkillInput {
     skillId: requireSkillId(input.skillId),
     ...(input.removeModified === true ? { removeModified: true } : {}),
   };
+}
+
+export function parseDeleteLibrarySkills(input: unknown): DeleteLibrarySkillsInput {
+  if (
+    !isObject(input) ||
+    !Array.isArray(input.skillIds) ||
+    !input.skillIds.length ||
+    input.skillIds.length > LIBRARY_SKILL_DELETE_LIMIT
+  )
+    throw new Error("Invalid skill deletion.");
+  return { skillIds: input.skillIds.map(requireSkillId) };
 }
 
 export function parseSetEnabledSkill(input: unknown): SetEnabledSkillInput {

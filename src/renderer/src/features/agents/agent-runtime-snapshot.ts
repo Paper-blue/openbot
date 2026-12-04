@@ -1,8 +1,5 @@
-import type { AgentApproval, AgentEvent, AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
-import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import type { AgentApproval, AgentEvent, AgentRuntimePrompt, AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
 import { keepWholeApprovals, reconcilePendingRequests } from "@openbot/team-client/runtime-attention";
-import type { AgentMessage } from "@openbot/ui/data";
-import { createStoredMessage } from "../../app-stored-values";
 import { promptRequestKey } from "../conversation/conversation-keys";
 
 type PromptEvent = Extract<AgentEvent, { type: "prompt" }>;
@@ -81,6 +78,26 @@ export function reconcileAttentionPrompts(
   return keepEqualRecord(current, next);
 }
 
+export function withListedPrompts(
+  current: PendingAttentionPrompts,
+  prompts: readonly AgentRuntimePrompt[],
+  submittedRequests: Record<string, string | undefined>,
+  askedDuringRead: ReadonlySet<string>,
+): PendingAttentionPrompts {
+  const next: PendingAttentionPrompts = { ...current };
+  for (const prompt of prompts) {
+    const key = attentionKey(prompt.agentId, prompt.threadId);
+    const shown = next[key];
+    const replaceable =
+      shown === undefined ||
+      (shown.type === "prompt" &&
+        String(shown.requestId) !== String(prompt.requestId) &&
+        !askedDuringRead.has(String(shown.requestId)));
+    if (replaceable && !promptAnswerInFlight(prompt, submittedRequests)) next[key] = { type: "prompt", ...prompt };
+  }
+  return keepEqualRecord(current, next);
+}
+
 export function sameData(left: unknown, right: unknown): boolean {
   if (left === right) return true;
   if (typeof left !== "object" || typeof right !== "object" || left === null || right === null) return false;
@@ -155,28 +172,4 @@ export function reconcileAttentionApprovals(
     keepWholeApprovals(current, snapshot.pendingApprovals),
     snapshot.attentionComplete,
   );
-}
-
-export function appendLatestRuntimeMessages(
-  current: Record<string, AgentMessage[]>,
-  latestMessages: AgentRuntimeSnapshot["latestMessages"],
-): Record<string, AgentMessage[]> {
-  const next = { ...current };
-  for (const message of latestMessages) {
-    const messages = next[message.agentId] ?? [];
-    if (messages.some((candidate) => candidate.id === message.id)) continue;
-    const oldestLoaded = messages.find((candidate) => candidate.createdAt)?.createdAt ?? "";
-    if (Date.parse(message.createdAt) < Date.parse(oldestLoaded)) continue;
-    next[message.agentId] = [
-      ...messages,
-      createStoredMessage({
-        id: message.id,
-        author: "agent",
-        body: cleanAgentMessageText(message.text),
-        time: message.createdAt,
-        createdAt: message.createdAt,
-      }),
-    ];
-  }
-  return next;
 }

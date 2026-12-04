@@ -9,10 +9,12 @@ import {
 } from "@openbot/contracts/signal-protocol/telegram-route";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
+import type { MessagingHistoryStore } from "../messaging-history-store";
 import type { MessagingAnswerFile } from "../messaging-threads";
 import {
   type ConnectionIdentity,
   type ContextEntry,
+  type HistoryFilter,
   type InboundFile,
   type MessageBody,
   type MessageTarget,
@@ -30,7 +32,12 @@ import {
 import { type TelegramChatState, TelegramChats } from "./telegram-chats";
 import { escapeHtml, hasTelegramMention, telegramChunks, telegramHtml, telegramPlainText } from "./telegram-render";
 import { TelegramTransport } from "./telegram-transport";
-import { TELEGRAM_CALLBACK_PREFIXES, telegramPlacement, telegramThreadKey } from "./telegram-updates";
+import {
+  TELEGRAM_CALLBACK_PREFIXES,
+  TELEGRAM_DIRECT_THREAD,
+  telegramPlacement,
+  telegramThreadKey,
+} from "./telegram-updates";
 
 const RATE_LIMIT_RETRIES = 3;
 const RATE_LIMIT_WAIT_LIMIT_S = 60;
@@ -113,6 +120,14 @@ class TelegramAdapter implements MessagingAdapter {
       message_id: Number(messageId),
       ...this.#content(body),
     }).pipe(Effect.catch((failure) => (notModified(failure) ? Effect.void : Effect.fail(failure))));
+    return messageId;
+  });
+
+  readonly remove = Effect.fnUntraced(function* (this: TelegramAdapter, target: MessageTarget, messageId: string) {
+    yield* this.#call("deleteMessage", {
+      chat_id: this.#chatNumber(target),
+      message_id: Number(messageId),
+    });
   });
 
   postPrivate(target: MessageTarget, _userId: string, text: string): Effect.Effect<void, MessagingAdapterError> {
@@ -162,11 +177,7 @@ class TelegramAdapter implements MessagingAdapter {
     }
     if (firstId === null) {
       firstId = yield* this.#answerPart(first, (text) => this.#postText(target, text));
-      if (replaceMessageId)
-        yield* this.#call("deleteMessage", {
-          chat_id: this.#chatNumber(target),
-          message_id: Number(replaceMessageId),
-        }).pipe(Effect.catch(() => Effect.void));
+      if (replaceMessageId) yield* this.remove(target, replaceMessageId).pipe(Effect.catch(() => Effect.void));
     }
     for (const chunk of rest) yield* this.#answerPart(chunk, (text) => this.#postText(target, text));
     return firstId;
@@ -194,7 +205,7 @@ class TelegramAdapter implements MessagingAdapter {
           });
           if (!ticket.uploadToken) return yield* new MessagingAdapterError({ cause: new Error("no_upload_token") });
           const messageId = yield* this.#gateway.upload(ticket.uploadToken, file.path);
-          this.#state.rememberThread(messageId, telegramThreadKey(target));
+          if (target.replyThreadId !== null) this.#state.rememberThread(messageId, this.#replyThreadKey(target));
           firstId ??= String(messageId);
           return true;
         }),
@@ -203,6 +214,28 @@ class TelegramAdapter implements MessagingAdapter {
     }
     return { skipped, firstId };
   });
+
+  rememberPost(target: MessageTarget, postId: string, text: string): void {
+    this.#state.rememberMessage({
+      id: postId,
+      threadKey: this.#postThreadKey(target, postId),
+      authorId: this.#botId,
+      authorName: "OpenBot",
+      text,
+      sentAt: new Date().toISOString(),
+    });
+  }
+
+  #postThreadKey(target: MessageTarget, postId: string): string {
+    if (this.#chatNumber(target) > 0) return TELEGRAM_DIRECT_THREAD;
+    return target.replyThreadId === null ? postId : this.#replyThreadKey(target);
+  }
+
+  #replyThreadKey(target: MessageTarget): string {
+    const threadKey = telegramThreadKey(target);
+    const answeredId = target.replyThreadId?.includes(":") ? Number.NaN : Number(threadKey);
+    return Number.isSafeInteger(answeredId) ? (this.#state.threadOf(answeredId) ?? threadKey) : threadKey;
+  }
 
   history(
     _platformChannelId: string,
@@ -213,12 +246,17 @@ class TelegramAdapter implements MessagingAdapter {
     return Effect.sync(() => this.#state.history(threadKey, afterId, beforeId));
   }
 
+  get searchesHistory(): boolean {
+    return this.#state.searchesHistory;
+  }
+
   recent(
     _platformChannelId: string,
     threadKey: string | null,
     limit: number,
+    filter?: HistoryFilter,
   ): Effect.Effect<RecentMessages, MessagingAdapterError> {
-    return Effect.sync(() => ({ messages: this.#state.recent(threadKey, limit) }));
+    return Effect.sync(() => ({ messages: this.#state.recent(threadKey, limit, filter) }));
   }
 
   readonly download = Effect.fnUntraced(function* (
@@ -327,7 +365,7 @@ class TelegramAdapter implements MessagingAdapter {
 
   #posted(target: MessageTarget, messageId: number | undefined): Effect.Effect<string, MessagingAdapterError> {
     if (messageId === undefined) return Effect.fail(new MessagingAdapterError({ cause: new Error("no_message_id") }));
-    if (target.replyThreadId !== null) this.#state.rememberThread(messageId, telegramThreadKey(target));
+    if (target.replyThreadId !== null) this.#state.rememberThread(messageId, this.#replyThreadKey(target));
     return Effect.succeed(String(messageId));
   }
 
@@ -365,6 +403,7 @@ function unparsable(failure: MessagingAdapterError): boolean {
 
 export interface TelegramDriverOptions {
   ingress?: MessagingIngress;
+  history?: MessagingHistoryStore;
 }
 
 export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDriver {
@@ -379,6 +418,12 @@ export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDr
     createAdapter(credentials, driverOptions) {
       if (!options.ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
       const chat = state(credentials);
+      if (options.history)
+        chat.state.attach({
+          connectionId: driverOptions.connectionId,
+          chatId: chat.values.chatId,
+          store: options.history,
+        });
       return new TelegramAdapter(options.ingress, chat.values, chat.state, driverOptions);
     },
     createTransport(credentials, identity) {

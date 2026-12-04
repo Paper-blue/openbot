@@ -7,6 +7,14 @@ import type { ContextEntry, HistoryFilter, InboundFile } from "./messaging-types
 const CONTEXT_MESSAGES = 200;
 const QUERY_WORDS = 8;
 
+export interface ThreadedEntry extends ContextEntry {
+  threadKey: string;
+}
+
+export interface AuthoredEntry extends ContextEntry {
+  authorId: string;
+}
+
 export class MessagingHistoryStore {
   readonly #database: OpenBotDatabase;
 
@@ -77,13 +85,26 @@ export class MessagingHistoryStore {
     );
   }
 
+  latest(connectionId: string, platformChannelId: string, limit: number): ThreadedEntry[] {
+    return databaseRows(
+      this.#database.connection
+        .prepare(
+          `SELECT message_id, thread_key, author_name, text, sent_at, files_json FROM projection_messaging_history
+           WHERE connection_id = ? AND platform_channel_id = ? ORDER BY seq DESC LIMIT ?`,
+        )
+        .all(connectionId, platformChannelId, limit),
+    )
+      .map((row) => ({ ...entry(row), threadKey: requiredStringColumn(row, "thread_key") }))
+      .reverse();
+  }
+
   recent(
     connectionId: string,
     platformChannelId: string,
     threadKey: string | null,
     limit: number,
     filter: HistoryFilter = {},
-  ): ContextEntry[] {
+  ): AuthoredEntry[] {
     const conditions = ["connection_id = ?", "platform_channel_id = ?"];
     const values: string[] = [connectionId, platformChannelId];
     if (threadKey !== null) {
@@ -96,15 +117,15 @@ export class MessagingHistoryStore {
     }
     const rows = this.#database.connection
       .prepare(
-        `SELECT message_id, author_name, text, sent_at, files_json FROM projection_messaging_history
+        `SELECT message_id, author_id, author_name, text, sent_at, files_json FROM projection_messaging_history
          WHERE ${conditions.join(" AND ")} ORDER BY sent_at DESC, seq DESC`,
       )
       .iterate(...values);
-    const found: ContextEntry[] = [];
+    const found: AuthoredEntry[] = [];
     for (const raw of rows) {
       const row = databaseRow(raw);
       if (!row) continue;
-      const message = entry(row);
+      const message = { ...entry(row), authorId: requiredStringColumn(row, "author_id") };
       const last = found.at(-1);
       if (found.length >= limit && last && message.sentAt !== last.sentAt) break;
       if (matchesHistoryFilter(message, filter)) found.push(message);

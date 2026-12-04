@@ -114,10 +114,13 @@ export const messages = defineMessages("routine", {
   "routine.history.ignored.eventType": "Ignored: other event type",
   "routine.history.ignored.filter": "Ignored: filters did not match",
   "routine.history.ignored.inactive": "Ignored: routine paused",
-  "routine.history.skipped": { one: "Skipped: OpenBot was closed", other: "{count} skipped: OpenBot was closed" },
+  "routine.history.skipped": {
+    one: "Skipped: did not run at the scheduled time",
+    other: "{count} skipped: did not run at the scheduled time",
+  },
   "routine.history.skippedMore": {
-    one: "More than {count} skipped: OpenBot was closed",
-    other: "More than {count} skipped: OpenBot was closed",
+    one: "More than {count} skipped: did not run at the scheduled time",
+    other: "More than {count} skipped: did not run at the scheduled time",
   },
   "routine.history.ranLate": "Ran late at {time}",
   "routine.history.range": "{from} – {until}",
@@ -325,10 +328,9 @@ export const messages = defineMessages("routine", {
   "routine.webhook.giveSecretConfirm": "Give secret",
   "routine.webhook.giveSecretFailed": "Could not give the signing secret to {name}.",
   "routine.webhook.secretGiven": "{name} has the new signing secret.",
-  "routine.webhook.statusFailed": "Could not check whether the host is connected to the relay.",
   "routine.webhook.stepDone": "Done",
   "routine.webhook.stepUrl": "Copy the endpoint into the sending service",
-  "routine.webhook.stepUrlHint": "The sender makes a POST request with a JSON body of at most 64 KiB.",
+  "routine.webhook.stepUrlHint": "The sender makes a POST request with a JSON body of at most 512 KiB.",
   "routine.webhook.saveForUrl": "Save and get the endpoint",
   "routine.webhook.stepSecret": "Add the signing secret to the sender",
   "routine.webhook.stepSecretHint":

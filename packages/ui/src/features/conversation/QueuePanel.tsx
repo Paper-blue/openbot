@@ -1,7 +1,7 @@
+import { providerDisplayName } from "@openbot/contracts/agent-providers";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
-import type { QueueDelivery, QueueHold, QueueSteerFallback } from "@openbot/contracts/ipc";
-import type { AppTextKey } from "@openbot/i18n";
+import type { QueueDelivery, QueueHold } from "@openbot/contracts/ipc";
 import { Button, ConfirmDialog, LabelTooltip, LabelTooltipTrigger, Plus } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
@@ -36,6 +36,8 @@ interface DragSlot {
 
 export function QueuePanel(props: QueuePanelProps) {
   const { t } = useText();
+  const steerFailedReason = () =>
+    t(props.routineRuns ? "queue.item.steerFallback.routineRun" : "queue.item.steerFallback.steerFailed");
   const [deleteHeldId, setDeleteHeldId] = createSignal<string | null>(null);
   const [draggedId, setDraggedId] = createSignal<string | null>(null);
   const [dragOverId, setDragOverId] = createSignal<string | null>(null);
@@ -370,6 +372,9 @@ export function QueuePanel(props: QueuePanelProps) {
   }
 
   function holdText(hold: QueueHold): string {
+    if (hold.reason === "provider-restart")
+      return t("queue.hold.providerRestart", { provider: providerDisplayName(hold.provider) });
+    if (hold.reason === "sign-in") return t("queue.hold.signIn", { provider: providerDisplayName(hold.provider) });
     const name = (props.agents ?? []).find((agent) => agent.id === hold.agentId)?.name;
     return name
       ? t("queue.hold.named", { name, channel: hold.channelName })
@@ -497,21 +502,13 @@ export function QueuePanel(props: QueuePanelProps) {
                       <Show when={editing}>
                         <span class="agent-queue-editing-badge">{t("queue.item.editing")}</span>
                       </Show>
-                      <Show when={!editing && delivery.status === "queued" && delivery.steerFallback}>
-                        {(fallback) => {
-                          const reason = () =>
-                            t(
-                              fallback() === "steer-failed" && props.routineRuns
-                                ? "queue.item.steerFallback.routineRun"
-                                : STEER_FALLBACK_REASON[fallback()],
-                            );
-                          return (
-                            <span class="agent-queue-editing-badge" title={reason()}>
-                              {t("queue.item.notSteered")}
-                              <span class="sr-only"> {reason()}</span>
-                            </span>
-                          );
-                        }}
+                      <Show
+                        when={!editing && delivery.status === "queued" && delivery.steerFallback === "steer-failed"}
+                      >
+                        <span class="agent-queue-editing-badge" title={steerFailedReason()}>
+                          {t("queue.item.notSteered")}
+                          <span class="sr-only"> {steerFailedReason()}</span>
+                        </span>
                       </Show>
                       <Show when={props.onSteer}>
                         {(steer) => (
@@ -622,8 +619,3 @@ export function QueuePanel(props: QueuePanelProps) {
     </>
   );
 }
-
-const STEER_FALLBACK_REASON = {
-  "provider-unsupported": "queue.item.steerFallback.providerUnsupported",
-  "steer-failed": "queue.item.steerFallback.steerFailed",
-} as const satisfies Record<QueueSteerFallback, AppTextKey>;

@@ -1,4 +1,11 @@
-import type { HostedServerIssue, HostedServerSleep, HostedServerStart } from "@openbot/contracts/ipc";
+import type { BillingPlanId } from "@openbot/contracts/billing";
+import type {
+  HostedServerIssue,
+  HostedServerSleep,
+  HostedServerStart,
+  HostedServerStartStep,
+} from "@openbot/contracts/ipc";
+import type { AppTextKey } from "@openbot/i18n";
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { Button, IconButton } from "../../button";
 import { ErrorReference } from "../../error-reference";
@@ -7,6 +14,21 @@ import { useText } from "../../text";
 import { toast } from "../../toast";
 import { AppLoadingScreen } from "../account/AppLoadingScreen";
 import { ServerStatusDialog } from "./ServerStatusDialog";
+
+const START_STEP_TEXT = {
+  machine: "server.hosted.detail.start.boot",
+  restore: "server.hosted.detail.start.restore",
+  move_save: "server.hosted.detail.start.moveSave",
+  move_copy: "server.hosted.detail.start.moveCopy",
+  openbot: "server.hosted.detail.start.app",
+  provider_limit: "server.connection.providerLimit",
+} as const satisfies Record<HostedServerStartStep, AppTextKey>;
+
+const PLAN_NAMES = {
+  starter: "billing.plan.starter",
+  standard: "billing.plan.standard",
+  pro: "billing.plan.pro",
+} as const satisfies Record<BillingPlanId, AppTextKey>;
 
 export type ServerWorkspacePhase =
   | "connecting"
@@ -46,14 +68,17 @@ export interface ServerConnectionNoticeProps {
   remainingSeconds?: number;
   busy?: boolean;
   detail?: string | null;
+  nextStep?: string | null;
   reference?: string | null;
   updateVersion?: string | null;
   ready?: boolean | undefined;
   onExited?: (() => void) | undefined;
   onMountViews?: (() => void) | undefined;
   screen?: boolean;
+  loadingScene?: "pile" | "quiet";
   hideDetails?: boolean;
   onRetry: () => void;
+  onWaitedLong?: ((waited: boolean) => void) | undefined;
   onManage?: () => void;
   upsell?: { onSeePlans: () => void } | null | undefined;
 }
@@ -73,6 +98,11 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
   const urgent = () =>
     Boolean(props.issue) || (props.phase !== "loading" && props.phase !== "connecting" && !starting());
   const reference = () => (starting() ? null : props.reference);
+  const movingTo = () => {
+    const start = props.start;
+    if (!starting() || !start?.movingTo) return null;
+    return start.step === "move_save" || start.step === "move_copy" ? start.movingTo : null;
+  };
   createEffect(round, () => {
     const timer = setTimeout(() => setWaitedLong(true), FIRST_LOAD_TOAST_DELAY_MS);
     return () => clearTimeout(timer);
@@ -82,6 +112,13 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
     setWaitedLong(true);
     setToastClosed(false);
   });
+  createEffect(
+    () => props.initial && !props.ready && waitedLong(),
+    (waited) => {
+      props.onWaitedLong?.(waited);
+    },
+  );
+  onCleanup(() => props.onWaitedLong?.(false));
   const retry = () => {
     setToastClosed(false);
     if (props.initial && !urgent()) setWaitedLong(false);
@@ -89,6 +126,8 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
     props.onRetry();
   };
   const title = () => {
+    const plan = movingTo();
+    if (plan) return t("server.connection.moving", { name: props.name, plan: t(PLAN_NAMES[plan]) });
     switch (props.issue) {
       case "plan_ended":
         return t("server.connection.planEnded", { name: props.name });
@@ -110,6 +149,10 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
         return t("server.connection.connecting", { name: props.name });
       case "blocked":
         return t("server.connection.blocked", { name: props.name });
+      case "waiting":
+        return t(props.initial ? "server.connection.unreachable" : "server.connection.reconnecting", {
+          name: props.name,
+        });
       default:
         return t("server.connection.reconnecting", { name: props.name });
     }
@@ -127,10 +170,7 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
   const startProgress = () => {
     const start = props.start;
     if (props.phase !== "waking" || props.issue || !start) return null;
-    const step =
-      start.step === "provider_limit"
-        ? t("server.connection.providerLimit")
-        : t(start.step === "openbot" ? "server.hosted.detail.start.app" : "server.hosted.detail.start.boot");
+    const step = t(START_STEP_TEXT[start.step]);
     const seconds = Math.max(0, Math.floor((now() - start.startedAt) / 1000));
     return t("server.connection.startProgress", { step, time: formatElapsed(seconds) });
   };
@@ -214,6 +254,7 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       </Show>
       <strong class="server-connection-toast-title">{title()}</strong>
       <Show when={detail()}>{(text) => <p class="server-connection-toast-body">{text()}</p>}</Show>
+      <Show when={props.nextStep}>{(text) => <p class="server-connection-toast-body">{text()}</p>}</Show>
       <ErrorReference reference={reference()} />
       {upsell()}
       <Show when={!starting()}>
@@ -230,7 +271,7 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
   let toastShown = false;
   createEffect(
     () =>
-      props.initial && !props.ready && waitedLong() && !toastClosed() && !detailsOpen()
+      props.initial && !props.ready && waitedLong() && !toastClosed() && !detailsOpen() && !movingTo()
         ? { title: title(), locked: urgent() }
         : null,
     (message) => {
@@ -275,12 +316,29 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
         }
       >
         <Show when={props.screen !== false}>
-          <AppLoadingScreen
-            label={title()}
-            ready={props.ready}
-            onExited={props.onExited}
-            onMountViews={props.onMountViews}
-          />
+          <Show
+            when={Boolean(movingTo())}
+            fallback={
+              <AppLoadingScreen
+                label={title()}
+                title={title()}
+                scene={props.loadingScene ?? "pile"}
+                ready={props.ready}
+                onExited={props.onExited}
+                onMountViews={props.onMountViews}
+              />
+            }
+          >
+            <AppLoadingScreen
+              label={title()}
+              title={title()}
+              detail={startProgress() ?? undefined}
+              scene="quiet"
+              ready={props.ready}
+              onExited={props.onExited}
+              onMountViews={props.onMountViews}
+            />
+          </Show>
         </Show>
       </Show>
       {statusDialog()}

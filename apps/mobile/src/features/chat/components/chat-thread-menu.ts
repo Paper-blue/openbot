@@ -27,6 +27,8 @@ export interface ChatThreadMenu {
   onPressAction: (id: string) => void;
   attention: number;
   color: string;
+  inThread: boolean;
+  threadCount: number;
 }
 
 export function useChatThreadMenu(
@@ -54,6 +56,21 @@ export function useChatThreadMenu(
     };
     const actions: MenuAction[] = [
       {
+        id: "more",
+        title: "",
+        displayInline: true,
+        subactions: [
+          {
+            id: DRAFT_THREAD_ID,
+            title: t("mobile.chat.threads.new"),
+            image: "plus",
+            attributes: { disabled: activeId === DRAFT_THREAD_ID },
+          },
+          { id: "all", title: t("mobile.chat.threads.all"), image: "list.bullet" },
+          { id: "info", title: t("mobile.chat.threads.agentInfo"), image: "info.circle" },
+        ],
+      },
+      {
         id: "threads",
         title: "",
         displayInline: true,
@@ -74,26 +91,12 @@ export function useChatThreadMenu(
           ),
         ],
       },
-      {
-        id: "more",
-        title: "",
-        displayInline: true,
-        subactions: [
-          {
-            id: DRAFT_THREAD_ID,
-            title: t("mobile.chat.threads.new"),
-            image: "plus",
-            attributes: { disabled: activeId === DRAFT_THREAD_ID },
-          },
-          { id: "all", title: t("mobile.chat.threads.all"), image: "list.bullet" },
-          { id: "info", title: t("mobile.chat.threads.agentInfo"), image: "info.circle" },
-        ],
-      },
     ];
     const onPressAction = (id: string) => {
       void haptics.selection();
       if (id === MAIN_THREAD_ID) {
-        if (inThread) router.dismissTo({ pathname: "/chat/[agentId]", params: { agentId: agent.id } });
+        if (inThread)
+          router.dismissTo({ pathname: "/chat/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } });
       } else if (id === DRAFT_THREAD_ID) openThread(DRAFT_THREAD_ID);
       else if (id === "all")
         router.push({ pathname: "/server-tasks", params: { serverId: agent.serverId, agentId: agent.id } });
@@ -105,6 +108,6 @@ export function useChatThreadMenu(
       }
     };
     const attention = tasks.filter((task) => task.id !== activeId && unread(task.id)).length;
-    return { actions, onPressAction, attention, color: agentColor };
+    return { actions, onPressAction, attention, color: agentColor, inThread, threadCount: tasks.length };
   }, [supported, tasks, reads, agentColor, activeId, agent.id, agent.serverId, t]);
 }

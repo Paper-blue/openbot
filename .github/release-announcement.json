@@ -1,10 +1,10 @@
 {
-  "version": "0.73.0",
+  "version": "0.83.0",
   "highlights": [
-    "Update your joined servers to this version too, so that custom image sizes and the Sunra and Higgsfield models work there.",
-    "See the side threads of each agent in the sidebar, and filter the sidebar by agents, channels, unread chats or folders.",
-    "Edit one workflow together with other people at the same time.",
-    "OpenBot uses much less CPU while many agents work, and its database uses much less space.",
-    "Agents finish a checkout when the bank asks for a 3-D Secure code that they can read in your email or SMS."
+    "Update each joined server to this version too, so that the new Email, voice and agent features work there.",
+    "Email saves drafts, sends attachments, and writes with templates, signatures and reply suggestions.",
+    "Give each agent its own voice, and dictate with four new speech recognition models.",
+    "Comment on elements of a page in the full browser view and send the notes to the agent.",
+    "Sign in to the Chrome extension with the OpenBot app."
   ]
 }

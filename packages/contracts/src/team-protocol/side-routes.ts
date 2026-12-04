@@ -16,21 +16,29 @@ import { isChannelHistoryExtentRoute, withChannelHistoryExtent } from "./history
 import { isMcpSignInListRoute, mcpManyServersResponse, mcpManySignInsResponse } from "./mcp-many-servers-v1";
 import { isMcpRoute, mcpRequest, mcpResponse } from "./mcp-v1";
 import { optionalRouteCodec } from "./optional-routes";
+import { withAgentTaskPromptMultiSelect, withChannelPromptMultiSelect } from "./prompt-multi-select-v1";
+import { providerManyAccountsRequest, providerManyAccountsResponse } from "./provider-many-accounts-v1";
+import { providerManyAccountsV2Request, providerManyAccountsV2Response } from "./provider-many-accounts-v2";
 import { isRoutineResultsRoute, routineResultsWhatsAppResponse } from "./routine-results-whatsapp-v1";
 import { isStorageRoute, storageRequest, storageResponse } from "./storage-v1";
+import { withStorageWorkflowFiles } from "./storage-workflow-files-v1";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export interface TeamSideRouteOptions {
   historyExtent?: boolean;
   channelAttention?: boolean;
   agentTaskUiBlocks?: boolean;
+  promptMultiSelect?: boolean;
   channelIsolation?: boolean;
   channelPicture?: boolean;
   channelBrowser?: boolean;
   channelSeenSubtasks?: boolean;
   channelTaskWaits?: boolean;
   mcpManyServers?: boolean;
+  providerManyAccounts?: boolean;
+  providerManyAccountsV2?: boolean;
   routineResultsWhatsApp?: boolean;
+  storageWorkflowFiles?: boolean;
 }
 
 export interface TeamSideRouteCodec {
@@ -56,9 +64,11 @@ const CHANNEL_CODEC: TeamSideRouteCodec = {
     const browser = options?.channelBrowser && status < 400 ? withChannelBrowser(path, pictured, value) : pictured;
     const seen = options?.channelSeenSubtasks && status < 400 ? withChannelSeenSubtasks(path, browser, value) : browser;
     const waits = options?.channelTaskWaits && status < 400 ? withChannelTaskWaits(path, seen, value) : seen;
+    const multiSelect =
+      options?.promptMultiSelect && status < 400 ? withChannelPromptMultiSelect(path, waits, value) : waits;
     return options?.channelAttention && status < 400 && isChannelAttentionRoute(path)
-      ? withChannelAttention(path, waits, value)
-      : waits;
+      ? withChannelAttention(path, multiSelect, value)
+      : multiSelect;
   },
 };
 const CHANNEL_PICTURE_CODEC: TeamSideRouteCodec = {
@@ -78,7 +88,13 @@ const MCP_CODEC: TeamSideRouteCodec = {
   response: (path, status, value, options) =>
     options?.mcpManyServers ? mcpManyServersResponse(path, status, value) : mcpResponse(path, status, value),
 };
-const STORAGE_CODEC: TeamSideRouteCodec = { request: storageRequest, response: storageResponse };
+const STORAGE_CODEC: TeamSideRouteCodec = {
+  request: storageRequest,
+  response: (path, status, value, options) => {
+    const projected = storageResponse(path, status, value);
+    return options?.storageWorkflowFiles && status < 400 ? withStorageWorkflowFiles(path, projected, value) : projected;
+  },
+};
 const ATTACHMENT_PREVIEW_SIDE_CODEC: TeamSideRouteCodec = {
   request: (_path, value) => ATTACHMENT_PREVIEW_CODEC.request(value),
   response: (_path, status, value) => ATTACHMENT_PREVIEW_CODEC.response(status, value),
@@ -93,15 +109,35 @@ export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
   const admin = optionalRouteCodec(path);
   return admin
     ? {
-        request: (_path, value) => admin.request(value),
+        request: (path, value, options) => {
+          const manyAccounts = options?.providerManyAccountsV2
+            ? providerManyAccountsV2Request(path)
+            : options?.providerManyAccounts
+              ? providerManyAccountsRequest(path)
+              : null;
+          return manyAccounts ? manyAccounts(value) : admin.request(value);
+        },
         response: (path, status, value, options) => {
-          const projected =
-            options?.mcpManyServers && status < 400 && isMcpSignInListRoute(path)
+          const manyAccounts =
+            status >= 400
+              ? null
+              : options?.providerManyAccountsV2
+                ? providerManyAccountsV2Response(path)
+                : options?.providerManyAccounts
+                  ? providerManyAccountsResponse(path)
+                  : null;
+          const projected = manyAccounts
+            ? manyAccounts(value)
+            : options?.mcpManyServers && status < 400 && isMcpSignInListRoute(path)
               ? mcpManySignInsResponse(value)
               : options?.routineResultsWhatsApp && status < 400 && isRoutineResultsRoute(path)
                 ? routineResultsWhatsAppResponse(path, value)
                 : admin.response(status, value);
-          return options?.agentTaskUiBlocks && status < 400 ? withAgentTaskUiBlocks(path, projected, value) : projected;
+          const withBlocks =
+            options?.agentTaskUiBlocks && status < 400 ? withAgentTaskUiBlocks(path, projected, value) : projected;
+          return options?.promptMultiSelect && status < 400
+            ? withAgentTaskPromptMultiSelect(path, withBlocks, value)
+            : withBlocks;
         },
       }
     : null;

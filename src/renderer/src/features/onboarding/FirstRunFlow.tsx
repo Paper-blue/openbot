@@ -5,7 +5,8 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, createStore, createUniqueId, For, Match, Show, Switch, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { ComputerUseSetup } from "../computer-use/ComputerUseSetup";
-import { FirstRunChoice } from "./FirstRunChoice";
+import { FirstRunChoice, FirstRunTeam } from "./FirstRunChoice";
+import { FirstRunExistingServers, type FirstRunServer } from "./FirstRunExistingServers";
 import { FirstRunLaunch } from "./FirstRunLaunch";
 import { FirstRunPlanStep } from "./FirstRunPlanStep";
 import { firstRunTransition } from "./first-run-transition";
@@ -24,6 +25,8 @@ export interface FirstRunFlowProps extends SetupProviderProps {
   onAnalyticsChoice: (enabled: boolean, chosen: boolean) => void;
   onProviderStepShown?: () => void;
   logoVariant?: AppLogoVariant;
+  existingServers?: readonly FirstRunServer[];
+  onOpenServer?: (serverId: string, provider: AgentProviderId) => Promise<boolean>;
 }
 
 const TEAM_SIZE = 7;
@@ -40,7 +43,10 @@ interface FirstRunState {
   finishWhenReady: boolean;
   skipped: boolean;
   analytics: boolean;
+  analyticsAsked: boolean;
   analyticsTouched: boolean;
+  startNew: boolean;
+  openingServer: string | null;
 }
 
 export function FirstRunFlow(props: FirstRunFlowProps) {
@@ -52,16 +58,25 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
     finishWhenReady: false,
     skipped: false,
     analytics: false,
+    analyticsAsked: false,
     analyticsTouched: false,
+    startNew: false,
+    openingServer: null,
   });
   void onboardingPort()
     .getAnalyticsDefault()
     .then(({ enabled }) =>
       setState((current) => {
-        if (!current.analyticsTouched) current.analytics = enabled;
+        if (current.analyticsTouched) return;
+        current.analytics = enabled;
+        current.analyticsAsked = !enabled;
       }),
     )
-    .catch(() => undefined);
+    .catch(() =>
+      setState((current) => {
+        current.analyticsAsked = true;
+      }),
+    );
   const [screenElement, setScreenElement] = createSignal<HTMLElement | undefined>();
   const providers = createSetupProviders(props, undefined, { includeFree: () => state.path !== "plan" });
   const next = createSetupNext(providers);
@@ -136,13 +151,21 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
     },
   );
 
-  function trackStep(action: "viewed" | "next" | "back" | "skipped", path: FirstRunPath = state.path): void {
-    desktopAnalytics.track("onboarding_step", { step: state.step, action, ...(path ? { path } : {}) });
+  const existingShown = () =>
+    state.step === "choose" &&
+    !state.startNew &&
+    state.path === null &&
+    !state.analyticsTouched &&
+    (props.existingServers?.length ?? 0) > 0;
+  const shownStep = () => (existingShown() ? "existing" : state.step);
+
+  function trackStep(
+    action: "viewed" | "next" | "back" | "skipped",
+    path: FirstRunPath | "existing" = state.path,
+  ): void {
+    desktopAnalytics.track("onboarding_step", { step: shownStep(), action, ...(path ? { path } : {}) });
   }
-  createEffect(
-    () => state.step,
-    () => untrack(() => trackStep("viewed")),
-  );
+  createEffect(shownStep, () => untrack(() => trackStep("viewed")));
 
   function moveTo(step: FirstRunStep): void {
     providers.clearErrors();
@@ -228,6 +251,36 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
     if (sent) return;
     setState((current) => {
       current.finishWhenReady = false;
+    });
+  }
+
+  async function openServer(server: FirstRunServer): Promise<void> {
+    if (state.openingServer !== null || !props.onOpenServer) return;
+    props.onAnalyticsChoice(state.analytics, state.analyticsTouched);
+    trackStep("next", "existing");
+    setState((current) => {
+      current.openingServer = server.id;
+    });
+    providers.setError("");
+    const failed = t("onboarding.existing.openFailed", { name: server.name });
+    try {
+      if (await props.onOpenServer(server.id, FREE_PROVIDER)) return;
+      providers.setError(failed);
+    } catch (cause) {
+      providers.setError(errorMessage(cause, failed), cause);
+    }
+    setState((current) => {
+      current.openingServer = null;
+    });
+  }
+
+  function startNew(): void {
+    trackStep("skipped");
+    providers.clearErrors();
+    void firstRunTransition("step", () => {
+      setState((current) => {
+        current.startNew = true;
+      });
     });
   }
 
@@ -322,26 +375,45 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
             </nav>
           </Show>
 
-          <div class="onboarding-step" data-step={state.step}>
+          <div class="onboarding-step" data-step={shownStep()}>
             <Switch>
               <Match when={state.step === "choose"}>
-                <FirstRunChoice
-                  team={team}
-                  disabled={busy()}
-                  loading={busy()}
-                  reason={blockedReason()}
-                  onStartFree={startFree}
-                  onUsePlan={usePlan}
-                  analytics={state.analytics}
-                  onAnalyticsChange={(enabled) =>
-                    setState((current) => {
-                      current.analytics = enabled;
-                      current.analyticsTouched = true;
-                    })
-                  }
-                  onOpenTerms={() => void onboardingPort().openUrl(TERMS_URL)}
-                  onOpenPrivacy={() => void onboardingPort().openUrl(PRIVACY_URL)}
-                />
+                <section class="first-run-choice" aria-labelledby="onboarding-title">
+                  <FirstRunTeam team={team} />
+                  <Show
+                    when={existingShown()}
+                    fallback={
+                      <FirstRunChoice
+                        team={team}
+                        disabled={busy()}
+                        loading={busy()}
+                        reason={blockedReason()}
+                        onStartFree={startFree}
+                        onUsePlan={usePlan}
+                        analytics={state.analytics}
+                        analyticsAsked={state.analyticsAsked}
+                        onAnalyticsChange={(enabled) =>
+                          setState((current) => {
+                            current.analytics = enabled;
+                            current.analyticsTouched = true;
+                          })
+                        }
+                        onOpenTerms={() => void onboardingPort().openUrl(TERMS_URL)}
+                        onOpenPrivacy={() => void onboardingPort().openUrl(PRIVACY_URL)}
+                      />
+                    }
+                  >
+                    <FirstRunExistingServers
+                      servers={props.existingServers ?? []}
+                      opening={state.openingServer}
+                      disabled={busy()}
+                      onOpen={(server) => void openServer(server)}
+                      onStartNew={startNew}
+                      onOpenTerms={() => void onboardingPort().openUrl(TERMS_URL)}
+                      onOpenPrivacy={() => void onboardingPort().openUrl(PRIVACY_URL)}
+                    />
+                  </Show>
+                </section>
               </Match>
 
               <Match when={state.step === "plan"}>

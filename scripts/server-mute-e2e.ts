@@ -145,6 +145,7 @@ const serversPath = join(userData, "remote-servers.json");
 const unused = () => Effect.die(new Error("Not used by this check."));
 const agentBrowser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   userControlTabFor: () => null,
@@ -170,6 +171,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
   stopTeach: () => [],
@@ -185,7 +187,11 @@ const teamBrowser: TeamApiBrowser = {
   startView: unused,
   dispatchViewInput: unused,
   copyViewSelection: unused,
+  answerViewDialog: unused,
   importSignIn: unused,
+  answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -274,6 +280,7 @@ try {
     teamIpcHandlers({
       host,
       localServers: null,
+      ownerTransfers: { pendingOwnerTransfer: unused, startOwnerTransfer: unused, cancelOwnerTransfer: unused },
       remoteDesktop: new RemoteDesktopManager(manager),
       remoteServers: manager,
       takePendingInvite: () => null,
@@ -294,7 +301,8 @@ try {
     turn += 1;
     createRendererForwarders({
       getMainWindow: () => mainWindow,
-      getChatWindows: () => [],
+      getSecondaryWindows: () => [],
+      chatWindowTarget: () => null,
       getAgentService: () => agents ?? null,
       getHostService: () => null,
       getHostAnalytics: () => null,

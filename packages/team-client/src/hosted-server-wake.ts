@@ -1,3 +1,4 @@
+import type { BillingPlanId } from "@openbot/contracts/billing";
 import {
   type HostedServerError,
   type HostedServerState,
@@ -25,10 +26,14 @@ const NEW_OUTAGE_MS = 2 * 60_000;
 export function hostedStartStep(server: {
   state: HostedServerState;
   error: HostedServerError | null;
+  restoring?: boolean;
+  movingTo?: BillingPlanId;
 }): HostedServerStartStep | null {
   if (server.state === "stopped") return server.error === null ? "machine" : null;
   if (!WAKE_RECONNECT_STATES.has(server.state) || server.error === "plan_ended") return null;
   if (server.state === "running") return "openbot";
+  if (server.movingTo) return server.restoring === true ? "move_copy" : "move_save";
+  if (server.restoring === true) return "restore";
   return server.state === "waking" && server.error === "provider_limit" ? "provider_limit" : "machine";
 }
 export const WAKE_RECONNECT_DELAY_MS = 5_000;

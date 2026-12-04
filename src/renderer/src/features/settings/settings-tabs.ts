@@ -5,6 +5,7 @@ import {
   CircleArrowDown,
   CreditCard,
   Gift,
+  Keyboard,
   Mic,
   MousePointer2,
   Palette,
@@ -16,6 +17,7 @@ import {
   Smartphone,
   UserRound,
 } from "@openbot/ui";
+import { SHORTCUT_COMMANDS, SHORTCUT_TITLES } from "@openbot/ui/features/settings/keyboard-shortcuts";
 
 export type SettingsTab =
   | "general"
@@ -23,6 +25,7 @@ export type SettingsTab =
   | "app-behavior"
   | "notifications"
   | "voice"
+  | "keyboard"
   | "dynamic-island"
   | "agent-dock"
   | "computer-use"
@@ -93,6 +96,7 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.codeFont.title", descriptionKey: "settings.codeFont.description" },
       { titleKey: "settings.backgroundBlur.title", descriptionKey: "settings.backgroundBlur.description" },
       { titleKey: "settings.movingFaces.title", descriptionKey: "settings.movingFaces.description" },
+      { titleKey: "settings.startupAnimation.title", descriptionKey: "settings.startupAnimation.description" },
     ],
   },
   {
@@ -115,7 +119,10 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     descriptionKey: "settings.tab.voice.description",
     icon: Mic,
     rows: [
+      { titleKey: "settings.voice.recognition.title" },
+      { titleKey: "settings.voice.replyVoice.title" },
       { titleKey: "settings.voice.dictation.section" },
+      { titleKey: "settings.voice.languages.title", descriptionKey: "settings.voice.languages.description" },
       { titleKey: "settings.voice.language.section", descriptionKey: "settings.voice.language.description" },
       { titleKey: "settings.voice.pause.title", descriptionKey: "settings.voice.pause.description" },
       {
@@ -124,11 +131,19 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       },
       { titleKey: "settings.voice.speech.voice.title" },
       { titleKey: "settings.voice.speech.speed.title" },
+      { titleKey: "settings.voice.talkKey.title", descriptionKey: "settings.voice.talkKey.description" },
       {
         titleKey: "settings.voice.speech.codexLive.title",
         descriptionKey: "settings.voice.speech.codexLive.description",
       },
     ],
+  },
+  {
+    value: "keyboard",
+    titleKey: "settings.tab.keyboard.title",
+    descriptionKey: "settings.tab.keyboard.description",
+    icon: Keyboard,
+    rows: SHORTCUT_COMMANDS.map((command) => ({ titleKey: SHORTCUT_TITLES[command] })),
   },
   {
     value: "profile",

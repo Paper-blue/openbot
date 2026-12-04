@@ -8,8 +8,6 @@ import {
   type BillingCurrency,
   type BillingInterval,
   type BillingPlanId,
-  type BillingStorageTier,
-  hostedPlanStorageGb,
   isBillingAmount,
   isStorageGb,
   isStripeCheckoutUrl,
@@ -38,21 +36,21 @@ export const HOSTED_PLAN_SIZE: Readonly<Record<BillingPlanId, HostedServerSize>>
   pro: "large",
 };
 
+export interface HostedPlanMachine {
+  vcpu: number;
+  memoryGb: number;
+}
+
+export const HOSTED_PLAN_MACHINE: Readonly<Record<BillingPlanId, HostedPlanMachine>> = {
+  starter: { vcpu: 4, memoryGb: 6 },
+  standard: { vcpu: 6, memoryGb: 16 },
+  pro: { vcpu: 8, memoryGb: 24 },
+};
+
 export const HOSTED_BOAT_PLAN_SIZE: Readonly<Record<BillingPlanId, HostedServerSize>> = {
   ...HOSTED_PLAN_SIZE,
   starter: "default",
 };
-
-export function hostedServerStorageGb(
-  plan: BillingPlanId,
-  onOperatorHost: boolean,
-  size: HostedServerSize | null,
-  storageTier: BillingStorageTier,
-): number {
-  const storageGb = hostedPlanStorageGb(plan, onOperatorHost, storageTier);
-  if (onOperatorHost || size === null) return storageGb;
-  return Math.min(storageGb, HOSTED_SERVER_SIZES[size].diskGb);
-}
 
 export const HOSTED_SERVER_BASE_IMAGE_GB = 22;
 
@@ -138,6 +136,9 @@ export interface HostedServerSummary {
   createdAt: string;
   updatedAt: string;
   storageGb?: number;
+  restoring?: boolean;
+  movingTo?: BillingPlanId;
+  dataKeptUntil?: number | null;
 }
 
 export interface HostedServerStatus {
@@ -145,6 +146,8 @@ export interface HostedServerStatus {
   state: HostedServerState;
   error: HostedServerError | null;
   sleeping: boolean;
+  restoring?: boolean;
+  movingTo?: BillingPlanId;
 }
 
 export interface HostedServerList {
@@ -206,7 +209,14 @@ export function parseHostedServerSummary(value: unknown): HostedServerSummary | 
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
     ...(isStorageGb(value.storageGb) ? { storageGb: value.storageGb } : {}),
+    ...(value.restoring === true ? { restoring: true } : {}),
+    ...(isOneOf(BILLING_PLAN_IDS, value.movingTo) ? { movingTo: value.movingTo } : {}),
+    ...(isTimestamp(value.dataKeptUntil) ? { dataKeptUntil: value.dataKeptUntil } : {}),
   };
+}
+
+function isTimestamp(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
 export function parseHostedServerStatus(value: unknown): HostedServerStatus | null {
@@ -222,7 +232,14 @@ export function parseHostedServerStatus(value: unknown): HostedServerStatus | nu
   const state: HostedServerState = isHostedServerState(value.state) ? value.state : "error";
   const error: HostedServerError | null =
     state !== value.state ? "provider_error" : isOneOf(HOSTED_SERVER_ERRORS, value.error) ? value.error : null;
-  return { serverId: value.serverId, state, error, sleeping: value.sleeping };
+  return {
+    serverId: value.serverId,
+    state,
+    error,
+    sleeping: value.sleeping,
+    ...(value.restoring === true ? { restoring: true } : {}),
+    ...(isOneOf(BILLING_PLAN_IDS, value.movingTo) ? { movingTo: value.movingTo } : {}),
+  };
 }
 
 export function parseHostedServerList(value: unknown): HostedServerList | null {

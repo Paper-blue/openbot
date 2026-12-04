@@ -11,8 +11,9 @@ export function ConversationQuestionPrompt(props: {
   elementRef?: (element: HTMLElement | undefined) => void;
   onAnswer?: (answers: Record<string, string[]>, options?: PromptAnswerOptions) => Promise<boolean>;
   registerComposerAnswer?: ((answer: QuestionPromptComposerAnswer) => () => void) | undefined;
+  onUnsavedKeyChange?: ((save: (() => Promise<boolean>) | undefined) => void) | undefined;
 }) {
-  const { props: view, openExternalMessageUrl } = useConversationViewScope();
+  const { props: view, openExternalMessageUrl, keepUnsentPromptAnswer } = useConversationViewScope();
   let cachedPrompt: { key: string; prompt: NonNullable<ConversationProps["prompt"]> } | null = null;
   const keyedPrompt = createMemo(() => {
     const prompt = view.prompt;
@@ -59,6 +60,8 @@ export function ConversationQuestionPrompt(props: {
                   elementRef={(element) => props.elementRef?.(element)}
                   onAnswer={answer}
                   canEditPreview={serverSupportsCapability(view.server, UI_BLOCK_PREVIEW_EDIT_CAPABILITY)}
+                  onUnsentPreviewChange={keepUnsentPromptAnswer}
+                  onUnsavedKeyChange={props.onUnsavedKeyChange}
                   onAnswered={presentResolution}
                 />
               )}

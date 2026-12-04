@@ -37,6 +37,7 @@ import {
   isRoutineCalendar,
   isRoutineFeed,
   isRoutineRun,
+  isRuntimePrompt,
   isSharedTable,
   isSidebarLayoutSnapshot,
   isSidebarPinsSnapshot,
@@ -57,6 +58,7 @@ export const decodeAgentHostSettingsFromMain = guardedDecoder(isAgentHostSetting
 export const decodeRoutines = guardedListDecoder(isRoutine, "routine list response");
 export const decodeRoutineRun = guardedDecoder(isRoutineRun, "routine run response");
 export const decodeRoutineRuns = guardedListDecoder(isRoutineRun, "routine history response");
+export const decodePendingPrompts = guardedListDecoder(isRuntimePrompt, "pending prompts response");
 export const decodeAutomationRunCommand = guardedDecoder(isString, "run command response");
 export const decodeSideQuestionAnswer = guardedDecoder(isString, "side question answer");
 export const decodeRoutineCalendar = guardedDecoder(isRoutineCalendar, "routine calendar response");
@@ -159,7 +161,8 @@ export function decodeHostProviderAccountsFromMain(value: unknown): HostProvider
   if (!Array.isArray(value.pools)) throw invalid();
   const pools = value.pools.map((row: unknown) => {
     if (!isDynamicRecord(row) || !isAgentProvider(row.provider) || !isProviderAccountPool(row.pool)) throw invalid();
-    return { provider: row.provider, pool: { leftOut: row.pool.leftOut, inUse: row.pool.inUse } };
+    const { leftOut, inUse, strategy } = row.pool;
+    return { provider: row.provider, pool: { leftOut, inUse, ...(strategy ? { strategy } : {}) } };
   });
   return { providers, pools, agents };
 }

@@ -1,9 +1,11 @@
+import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import {
   type AgentApproval,
   type BrowserTakeoverRequest,
   type ChannelMessage,
   type ChannelPage,
   type ChannelTask,
+  type ChannelTaskWait,
   type ChannelThread,
   type ConversationQuestionPrompt,
   channelRoutineRequest,
@@ -52,10 +54,17 @@ function channelRoutineRow(row: AgentMessage, entry: ChannelMessage, tasks: read
   };
 }
 
+function localizedCoordinatorEntry(entry: ChannelMessage, localize: (text: string) => string): ChannelMessage {
+  const text = coordinatorText(entry.author, entry.message.text, localize);
+  return text === entry.message.text ? entry : { ...entry, message: { ...entry.message, text } };
+}
+
 export function channelConversationRows(
-  entries: readonly ChannelMessage[],
+  sourceEntries: readonly ChannelMessage[],
   tasks: readonly ChannelTask[],
+  localize: (text: string) => string,
 ): AgentMessage[] {
+  const entries = sourceEntries.map((entry) => localizedCoordinatorEntry(entry, localize));
   const rows = toAgentMessages(
     entries.map((entry) => ({ ...entry.message, id: entry.id })),
     undefined,
@@ -179,6 +188,11 @@ export function stoppedChannelTasks(page: ChannelPage): (ChannelTask & { runAgen
       ),
     ],
   }));
+}
+
+export function channelWaitMessageId(page: ChannelPage, wait: ChannelTaskWait): string | null {
+  const messageId = page.tasks.find((task) => task.id === wait.taskId)?.requestMessageId;
+  return messageId && page.messages.some((entry) => entry.id === messageId) ? messageId : null;
 }
 
 export function activeChannelRuns(page: ChannelPage): string[] {
