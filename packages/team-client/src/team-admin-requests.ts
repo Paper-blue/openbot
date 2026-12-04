@@ -26,7 +26,10 @@ import {
   type AgentStatus,
   type AgentTemplatePreview,
   type AgentTemplatePublication,
+  type AgentVoiceChanges,
+  type AgentVoices,
   type AnswerWhatsAppRequestInput,
+  agentVoiceChangeBody,
   assertStorageUsageScope,
   type BackgroundProcess,
   type BitwardenConnectorStatus,
@@ -55,6 +58,7 @@ import {
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   type DeleteBrowserProxyInput,
   type DeleteCustomProviderInput,
+  type DeleteLibrarySkillsInput,
   type DeleteStoredFileInput,
   type DiscordAccess,
   type DiscordRoleList,
@@ -110,6 +114,7 @@ import {
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
+  decodeLibrarySkillList,
   decodeMcpAccessSnapshot,
   decodeMcpServerConfigs,
   decodeMcpSignInAppState,
@@ -184,6 +189,7 @@ import {
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
   isWhatsAppWorkingMessageList,
+  type LibrarySkill,
   type McpAccessSnapshot,
   type McpServerConfig,
   type McpSignInAppInput,
@@ -322,6 +328,7 @@ import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protoc
 import { AGENT_PUBLISH_IMAGE_BYTES, AGENT_PUBLISH_ROUTES } from "@openbot/contracts/team-protocol/agent-publish-v1";
 import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
+import { AGENT_VOICES_ROUTES, decodeAgentVoicesSnapshot } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import {
   BACKGROUND_PROCESSES_ROUTES,
   decodeBackgroundProcessesResponse,
@@ -426,6 +433,7 @@ import { SHARED_TABLES_ROUTES } from "@openbot/contracts/team-protocol/shared-ta
 import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SIGN_IN_RELAY_ROUTES } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { STORAGE_ROUTES } from "@openbot/contracts/team-protocol/storage-v1";
@@ -593,6 +601,17 @@ export function unpublishAgentTemplate(
   agentId: string,
 ): Effect.Effect<void, TeamAdminRequestError> {
   return adminCall(() => request("POST", AGENT_PUBLISH_ROUTES.unpublish, ignoreResponse, { agentId }));
+}
+
+export function listLibrarySkills(request: TeamApiRequest): Effect.Effect<LibrarySkill[], TeamAdminRequestError> {
+  return adminCall(() => request("POST", SKILL_LIBRARY_ROUTES.list, decodeLibrarySkillList, {}));
+}
+
+export function deleteLibrarySkills(
+  request: TeamApiRequest,
+  input: DeleteLibrarySkillsInput,
+): Effect.Effect<void, TeamAdminRequestError> {
+  return adminCall(() => request("POST", SKILL_LIBRARY_ROUTES.delete, ignoreResponse, { ...input }));
 }
 
 export function uninstallAgentSkill(
@@ -2007,6 +2026,20 @@ export function setAgentColor(
 ): Effect.Effect<AgentColors, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", AGENT_COLORS_ROUTES.set, decodeAgentColors, { agentId: input.agentId, color: input.color }),
+  );
+}
+
+export function readAgentVoices(request: TeamApiRequest): Effect.Effect<AgentVoices, TeamAdminRequestError> {
+  return adminCall(() => request("POST", AGENT_VOICES_ROUTES.read, decodeAgentVoicesSnapshot, {}));
+}
+export function setAgentVoices(
+  request: TeamApiRequest,
+  input: AgentVoiceChanges,
+): Effect.Effect<AgentVoices, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", AGENT_VOICES_ROUTES.set, decodeAgentVoicesSnapshot, {
+      agents: input.agents.map(agentVoiceChangeBody),
+    }),
   );
 }
 

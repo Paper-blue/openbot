@@ -36,6 +36,7 @@ export function serverSupportsCapability(
       capability === "browser-user-control" ||
       capability === "browser-sign-in" ||
       capability === "browser-http-sign-in" ||
+      capability === "browser-element-notes" ||
       capability === "mcp-servers-v1" ||
       capability === "mcp-sign-in-v1" ||
       capability === "mcp-sign-in-app-v1" ||
@@ -52,6 +53,12 @@ export function serverSupportsCapability(
       capability === "whatsapp-connector-v1" ||
       capability === "vault-v1" ||
       capability === "crm-v1" ||
+      capability === "email-v1" ||
+      capability === "email-templates-v1" ||
+      capability === "email-suggest-v1" ||
+      capability === "email-files-v1" ||
+      capability === "email-sync-v1" ||
+      capability === "email-drafts-v1" ||
       capability === "mac-apps-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
       capability === "vault-v2" ||
@@ -67,6 +74,7 @@ export function serverSupportsCapability(
       capability === "agent-admin-v1" ||
       capability === "agent-host-settings-v1" ||
       capability === "agent-backup-models-v1" ||
+      capability === "agent-backup-model-effort-v1" ||
       capability === "agent-task-limit-v1" ||
       capability === "agent-plan-card-v1" ||
       capability === "agent-builtin-memory-v1" ||
@@ -177,7 +185,8 @@ export function serverSupportsCapability(
       capability === "hermes-import-v1" ||
       capability === "owner-transfer-v1" ||
       capability === "provider-detection-v1" ||
-      capability === "workspace-directory-v1") &&
+      capability === "workspace-directory-v1" ||
+      capability === "agent-voices-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;

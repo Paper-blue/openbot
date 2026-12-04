@@ -86,6 +86,7 @@ export interface WorkerBindings {
   HOST_TRUTH_MODE?: string;
   HOST_TRUTH_SAMPLE?: string;
   HOST_TRUTH_SWEEP?: string;
+  HOST_TRUTH_READ_WAIT_MS?: string;
   HOST_LIVE_MODE?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
@@ -123,6 +124,11 @@ export interface WorkerBindings {
   BOAT_API_KEY?: string;
   BOAT_WEBHOOK_SECRET?: string;
   HOSTED_POOL_ALERT_WEBHOOK_URL?: string;
+  CONTABO_CLIENT_ID?: string;
+  CONTABO_CLIENT_SECRET?: string;
+  CONTABO_API_USER?: string;
+  CONTABO_API_PASSWORD?: string;
+  CONTABO_POOL_AUTH_API_URL?: string;
   OPENPANEL_CLIENT_ID?: string;
   OPENPANEL_CLIENT_SECRET?: string;
   GITHUB_APP_CLIENT_ID?: string;

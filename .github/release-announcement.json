@@ -1,10 +1,10 @@
 {
-  "version": "0.81.3",
+  "version": "0.83.0",
   "highlights": [
-    "Click \"Keep working\" when an agent stops before the end of a request.",
-    "Let agents finish long requests: they keep going while each turn makes progress.",
-    "Keep using a Claude Code chat when Claude Code loses its saved session.",
-    "See your server list, profile and credits update on your other devices in about 1 second.",
-    "Use OpenBot on Windows with fewer freezes when agents start and stop."
+    "Update each joined server to this version too, so that the new Email, voice and agent features work there.",
+    "Email saves drafts, sends attachments, and writes with templates, signatures and reply suggestions.",
+    "Give each agent its own voice, and dictate with four new speech recognition models.",
+    "Comment on elements of a page in the full browser view and send the notes to the agent.",
+    "Sign in to the Chrome extension with the OpenBot app."
   ]
 }
