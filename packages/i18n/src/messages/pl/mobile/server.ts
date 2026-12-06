@@ -539,7 +539,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Brak odpowiedzi",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San Jose",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
   "mobile.server.settings.voiceModelDescription":
@@ -1228,6 +1229,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot otwiera stronę logowania dostawcy na tym telefonie. Jeśli musisz coś skopiować z powrotem, OpenBot najpierw pokazuje kroki.",
   "mobile.server.providers.connectOnComputer": "Połącz tego dostawcę w OpenBot na komputerze.",
+  "mobile.server.providers.turnOnOnComputer": "Włącz tego dostawcę w OpenBot na komputerze.",
   "mobile.server.providers.signInTo": "Zaloguj się do {name}",
   "mobile.server.providers.starting": "Rozpoczynanie logowania na serwerze…",
   "mobile.server.providers.openPage": "Otwórz stronę logowania",
@@ -1296,13 +1298,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Zainstalowano",
   "mobile.server.providers.status.notInstalled": "Nie zainstalowano",
   "mobile.server.providers.status.checking": "Sprawdzanie",
+  "mobile.server.providers.status.off": "Wyłączony",
   "mobile.server.providers.addAccountWithCode": "Dodaj konto kodem",
+  "mobile.server.providers.addAccountWithKey": "Dodaj konto kluczem API",
   "mobile.server.providers.accountSignInWithCode": "Zaloguj się kodem",
   "mobile.server.providers.accountsKeyHint":
     "Każdy agent używa jednego konta. Wybierz je w ustawieniach agenta. Nowe konto wymaga klucza API tego konta.",
   "mobile.server.providers.accountChangeKey": "Zmień klucz",
   "mobile.server.providers.accountKeyHint":
     "Wklej klucz API konta {provider}. Klucz trafia na serwer. Ten telefon go nie przechowuje.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Wklej klucz API OpenAI. Serwer zapisuje go tylko dla tego konta. OpenAI nalicza opłatę za każde żądanie na klucz, a nie na plan ChatGPT. Ten telefon nie zapisuje klucza.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Wklej klucz API Anthropic. Serwer zapisuje go tylko dla tego konta. Anthropic nalicza opłatę za każde żądanie na klucz, a nie na plan Claude. Ten telefon nie zapisuje klucza.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Wklej klucz API Gemini. Serwer zapisuje go tylko dla tego konta. Google nalicza opłatę za każde żądanie na klucz, a nie na plan Google AI. Ten telefon nie zapisuje klucza.",
   "mobile.server.providers.accountKeyChecking": "Sprawdzanie klucza…",
   "mobile.server.providers.accountKeyAddFailed": "Nie udało się dodać konta. Spróbuj ponownie.",
   "mobile.server.providers.pool": "Łącz konta w pulę",
@@ -1408,6 +1418,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse używa tego klucza, a nie Twojego logowania. Aby używać logowania, usuń klucz.",
   "mobile.server.providers.sectionUse": "Użycie",
+  "mobile.server.providers.useProvider": "Używaj {name}",
+  "mobile.server.providers.turnOnToUse": "Włącz {name}, aby go używać.",
   "mobile.server.providers.unused": "Żaden agent go nie używa",
   "mobile.server.providers.usedByCount": {
     one: "Używa go 1 agent",
@@ -1602,6 +1614,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Instaluj aktualizacje automatycznie",
   "mobile.server.update.autoInstallDescription":
     "{name} uruchamia się ponownie z pobraną aktualizacją, gdy agenci są bezczynni. Członkowie zostają na chwilę rozłączeni i łączą się ponownie automatycznie.",
+  "mobile.server.update.earlyAccessTitle": "Wczesny dostęp",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} otrzymuje każde wydanie w trakcie wdrażania, przed większością serwerów.",
   "mobile.server.update.waitingFor": "Oczekiwanie na: {reasons}.",
   "mobile.server.update.disabledTitle": "Zdalne aktualizacje są wyłączone",
   "mobile.server.update.disabledDescription":

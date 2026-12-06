@@ -489,7 +489,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Yanıt yok",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San Jose",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sidney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
   "mobile.server.settings.voiceModelDescription":
@@ -1114,6 +1115,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot, sağlayıcının oturum açma sayfasını bu telefonda açar. Bir şeyi geri kopyalamanız gerekirse OpenBot önce adımları gösterir.",
   "mobile.server.providers.connectOnComputer": "Bu sağlayıcıyı bir bilgisayardaki OpenBot'ta bağlayın.",
+  "mobile.server.providers.turnOnOnComputer": "Bu sağlayıcıyı bir bilgisayardaki OpenBot'ta açın.",
   "mobile.server.providers.signInTo": "{name} oturumu aç",
   "mobile.server.providers.starting": "Sunucuda oturum açma başlatılıyor…",
   "mobile.server.providers.openPage": "Oturum açma sayfasını aç",
@@ -1182,13 +1184,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Yüklü",
   "mobile.server.providers.status.notInstalled": "Yüklü değil",
   "mobile.server.providers.status.checking": "Denetleniyor",
+  "mobile.server.providers.status.off": "Kapalı",
   "mobile.server.providers.addAccountWithCode": "Kodla hesap ekle",
+  "mobile.server.providers.addAccountWithKey": "API anahtarıyla hesap ekle",
   "mobile.server.providers.accountSignInWithCode": "Kodla oturum aç",
   "mobile.server.providers.accountsKeyHint":
     "Her ajan bir hesap kullanır. Hesabı ajanın ayarlarından seçin. Yeni bir hesap için o hesabın API anahtarı gerekir.",
   "mobile.server.providers.accountChangeKey": "Anahtarı değiştir",
   "mobile.server.providers.accountKeyHint":
     "{provider} hesabının bir API anahtarını yapıştırın. Anahtar sunucuya gider. Bu telefon onu saklamaz.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Bir OpenAI API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. OpenAI her isteği bir ChatGPT planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Bir Anthropic API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. Anthropic her isteği bir Claude planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Bir Gemini API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. Google her isteği bir Google AI planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
   "mobile.server.providers.accountKeyChecking": "Anahtar denetleniyor…",
   "mobile.server.providers.accountKeyAddFailed": "Hesap eklenemedi. Tekrar deneyin.",
   "mobile.server.providers.pool": "Hesapları havuzla",
@@ -1292,6 +1302,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse oturum açmanızı değil, bu anahtarı kullanır. Oturum açmanızı kullanmak için anahtarı kaldırın.",
   "mobile.server.providers.sectionUse": "Kullanım",
+  "mobile.server.providers.useProvider": "{name} kullan",
+  "mobile.server.providers.turnOnToUse": "Kullanmak için {name} sağlayıcısını açın.",
   "mobile.server.providers.unused": "Hiçbir ajan kullanmıyor",
   "mobile.server.providers.usedByCount": { one: "1 ajan kullanıyor", other: "{count} ajan kullanıyor" },
   "mobile.server.providers.defaultForNew": "Yeni ajanlar için varsayılan",
@@ -1464,6 +1476,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Güncellemeleri otomatik olarak yükle",
   "mobile.server.update.autoInstallDescription":
     "{name}, ajanları boşta olduğunda indirilen güncellemeyle yeniden başlar. Üyelerin bağlantısı kısa bir süre için kesilir ve otomatik olarak tekrar bağlanır.",
+  "mobile.server.update.earlyAccessTitle": "Erken erişim",
+  "mobile.server.update.earlyAccessDescription": "{name}, her sürümü dağıtılırken sunucuların çoğundan önce alır.",
   "mobile.server.update.waitingFor": "{reasons} bekleniyor.",
   "mobile.server.update.disabledTitle": "Uzaktan güncellemeler kapalı",
   "mobile.server.update.disabledDescription":

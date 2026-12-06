@@ -93,9 +93,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "이 연결에서는 루틴 실행을 중지할 수 없어요.",
   "error.team.sidebarFoldersUnsupported": "이 연결에서는 폴더 안의 폴더를 지원하지 않아요.",
   "error.team.libraryFoldersUnsupported": "이 연결에서는 라이브러리 폴더를 지원하지 않아요.",
+  "error.team.dashboardUnsupported": "이 연결에서는 대시보드를 지원하지 않아요.",
   "error.team.workflowFoldersUnsupported": "이 연결은 워크플로 폴더를 지원하지 않아요.",
   "error.team.agentNotificationLevelsUnsupported":
     "이 서버는 에이전트별 알림 수준을 저장할 수 없어요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트하세요.",
+  "error.team.notificationRulesUnsupported":
+    "이 서버는 알림 규칙을 저장할 수 없어요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트하세요.",
   "error.team.sidebarPinsUnsupported":
     "이 서버는 고정한 채팅을 모든 기기에서 유지할 수 없습니다. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트하세요.",
   "error.team.agentInstructionsUnsupported": "이 연결에서는 에이전트 지침 편집을 지원하지 않아요.",
@@ -204,6 +207,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "이 연결에서는 열린 대기를 지원하지 않아요.",
   "error.team.pendingApprovalUnsupported": "이 연결에서는 승인 요청 전체를 읽을 수 없어요.",
   "error.team.pendingPromptsUnsupported": "이 연결에서는 답변을 기다리는 질문을 읽을 수 없습니다.",
+  "error.team.attentionQueueUnsupported": "이 연결에서는 확인이 필요한 항목 목록을 읽을 수 없습니다.",
   "error.team.phoneFeedbackUnsupported": "이 연결에서는 휴대폰 앱에서 신고를 보낼 수 없어요.",
   "error.team.messagePinsUnsupported": "이 연결은 고정된 메시지를 지원하지 않습니다.",
   "error.team.queuedMessageThreadUnsupported": "이 연결에서는 대기 중인 메시지를 새 스레드로 실행할 수 없어요.",
@@ -216,4 +220,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "이 연결은 원격 콘텐츠 설정을 지원하지 않습니다. 서버의 OpenBot을 업데이트하세요.",
   "error.team.remoteChatContentRequired": "원격 콘텐츠 설정은 켜짐 또는 꺼짐이어야 합니다.",
+  "error.team.turnRetryUnsupported": "이 서버는 턴을 다시 시도할 수 없습니다. 서버의 OpenBot을 업데이트하세요.",
+  "error.team.retryModelInvalid": "다시 시도할 모델이 올바르지 않습니다.",
 } as const satisfies PartialTranslation<typeof source>;

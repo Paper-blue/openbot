@@ -538,7 +538,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Нет ответа",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Хельсинки 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Хельсинки 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "Сан-Хосе",
+  "mobile.server.settings.signalHomePlaceSanJose1": "Сан-Хосе 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "Сан-Хосе 2",
   "mobile.server.settings.signalHomePlaceSydney": "Сидней",
   "mobile.server.settings.signalHomePlaceSingapore": "Сингапур",
   "mobile.server.settings.voiceModelDescription":
@@ -1224,6 +1225,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot открывает страницу входа провайдера на этом телефоне. Если нужно скопировать что-то обратно, OpenBot сначала показывает шаги.",
   "mobile.server.providers.connectOnComputer": "Подключите этого провайдера в OpenBot на компьютере.",
+  "mobile.server.providers.turnOnOnComputer": "Включите этого провайдера в OpenBot на компьютере.",
   "mobile.server.providers.signInTo": "Вход в {name}",
   "mobile.server.providers.starting": "Запуск входа на сервере…",
   "mobile.server.providers.openPage": "Открыть страницу входа",
@@ -1292,13 +1294,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Установлено",
   "mobile.server.providers.status.notInstalled": "Не установлено",
   "mobile.server.providers.status.checking": "Проверка",
+  "mobile.server.providers.status.off": "Выключен",
   "mobile.server.providers.addAccountWithCode": "Добавить аккаунт по коду",
+  "mobile.server.providers.addAccountWithKey": "Добавить аккаунт по API-ключу",
   "mobile.server.providers.accountSignInWithCode": "Войти по коду",
   "mobile.server.providers.accountsKeyHint":
     "Каждый агент использует один аккаунт. Выберите его в настройках агента. Новому аккаунту нужен API-ключ этого аккаунта.",
   "mobile.server.providers.accountChangeKey": "Сменить ключ",
   "mobile.server.providers.accountKeyHint":
     "Вставьте API-ключ аккаунта {provider}. Ключ передаётся на сервер. Этот телефон его не хранит.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Вставьте API-ключ OpenAI. Сервер сохраняет его только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Этот телефон не хранит ключ.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Вставьте API-ключ Anthropic. Сервер сохраняет его только для этого аккаунта. Anthropic списывает оплату за каждый запрос с ключа, а не с тарифа Claude. Этот телефон не хранит ключ.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Вставьте API-ключ Gemini. Сервер сохраняет его только для этого аккаунта. Google списывает оплату за каждый запрос с ключа, а не с тарифа Google AI. Этот телефон не хранит ключ.",
   "mobile.server.providers.accountKeyChecking": "Проверка ключа…",
   "mobile.server.providers.accountKeyAddFailed": "Не удалось добавить аккаунт. Повторите попытку.",
   "mobile.server.providers.pool": "Объединить аккаунты",
@@ -1402,6 +1412,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
   "mobile.server.providers.sectionUse": "Использование",
+  "mobile.server.providers.useProvider": "Использовать {name}",
+  "mobile.server.providers.turnOnToUse": "Включите {name}, чтобы использовать его.",
   "mobile.server.providers.unused": "Не используется агентами",
   "mobile.server.providers.usedByCount": {
     one: "Используется {count} агентом",
@@ -1596,6 +1608,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Устанавливать обновления автоматически",
   "mobile.server.update.autoInstallDescription":
     "{name} перезапустится со скачанным обновлением, когда его агенты простаивают. Участники ненадолго отключатся и подключатся снова автоматически.",
+  "mobile.server.update.earlyAccessTitle": "Ранний доступ",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} получает каждый выпуск во время поэтапного выпуска, раньше большинства серверов.",
   "mobile.server.update.waitingFor": "Ожидание: {reasons}.",
   "mobile.server.update.disabledTitle": "Удалённые обновления отключены",
   "mobile.server.update.disabledDescription":

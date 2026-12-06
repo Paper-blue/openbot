@@ -458,7 +458,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "無響應",
   "mobile.server.settings.signalHomePlaceHelsinki1": "赫爾辛基 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "赫爾辛基 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "聖何塞",
+  "mobile.server.settings.signalHomePlaceSanJose1": "聖何塞 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "聖何塞 2",
   "mobile.server.settings.signalHomePlaceSydney": "悉尼",
   "mobile.server.settings.signalHomePlaceSingapore": "新加坡",
   "mobile.server.settings.voiceModelDescription": "此伺服器上的助手使用此模型轉寫沒有字幕的影片中的聲音。",
@@ -998,6 +999,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot 會在這部手機上開啟供應商的登入頁面。如果你需要把內容複製回來，OpenBot 會先顯示步驟。",
   "mobile.server.providers.connectOnComputer": "請在電腦上的 OpenBot 中連線該供應商。",
+  "mobile.server.providers.turnOnOnComputer": "請在電腦上的 OpenBot 中開啟該供應商。",
   "mobile.server.providers.signInTo": "登入 {name}",
   "mobile.server.providers.starting": "正在伺服器上開始登入…",
   "mobile.server.providers.openPage": "開啟登入頁面",
@@ -1066,11 +1068,19 @@ export const messages = {
   "mobile.server.providers.status.ready": "已安裝",
   "mobile.server.providers.status.notInstalled": "未安裝",
   "mobile.server.providers.status.checking": "檢查中",
+  "mobile.server.providers.status.off": "已關閉",
   "mobile.server.providers.addAccountWithCode": "用驗證碼新增帳號",
+  "mobile.server.providers.addAccountWithKey": "用 API 金鑰新增帳號",
   "mobile.server.providers.accountSignInWithCode": "用驗證碼登入",
   "mobile.server.providers.accountsKeyHint": "每個助手使用一個帳號，可在助手設定中選擇。新帳號需要該帳號的 API 金鑰。",
   "mobile.server.providers.accountChangeKey": "更換金鑰",
   "mobile.server.providers.accountKeyHint": "貼上 {provider} 帳號的 API 金鑰。金鑰會發送到伺服器，這台手機不儲存。",
+  "mobile.server.providers.codexAccountKeyHint":
+    "貼上 OpenAI API 金鑰。伺服器僅為此帳號儲存該金鑰。OpenAI 按金鑰對每個請求計費，而不是按 ChatGPT 方案。這部手機不儲存該金鑰。",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "貼上 Anthropic API 金鑰。伺服器僅為此帳號儲存該金鑰。Anthropic 按金鑰對每個請求計費，而不是按 Claude 方案。這部手機不儲存該金鑰。",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "貼上 Gemini API 金鑰。伺服器僅為此帳號儲存該金鑰。Google 按金鑰對每個請求計費，而不是按 Google AI 方案。這部手機不儲存該金鑰。",
   "mobile.server.providers.accountKeyChecking": "正在檢查金鑰…",
   "mobile.server.providers.accountKeyAddFailed": "無法新增帳號，請重試。",
   "mobile.server.providers.pool": "帳號池",
@@ -1166,6 +1176,8 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative": "或使用 OpenAI API 金鑰登入。OpenAI 按每個請求向該金鑰計費。",
   "mobile.server.providers.museKeyInUse": "Muse 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
   "mobile.server.providers.sectionUse": "使用",
+  "mobile.server.providers.useProvider": "使用 {name}",
+  "mobile.server.providers.turnOnToUse": "請先開啟 {name} 才能使用。",
   "mobile.server.providers.unused": "沒有助手在使用",
   "mobile.server.providers.usedByCount": { other: "{count} 個助手在使用" },
   "mobile.server.providers.defaultForNew": "新助手的預設選項",
@@ -1327,6 +1339,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "自動安裝更新",
   "mobile.server.update.autoInstallDescription":
     "{name} 會在助手空閒時重新啟動並應用已下載的更新。成員會短暫斷開，隨後自動重新連線。",
+  "mobile.server.update.earlyAccessTitle": "搶先體驗",
+  "mobile.server.update.earlyAccessDescription": "{name} 會在每個版本分批推送期間，先於大多數伺服器收到它。",
   "mobile.server.update.waitingFor": "正在等待{reasons}。",
   "mobile.server.update.disabledTitle": "遠端更新已關閉",
   "mobile.server.update.disabledDescription":

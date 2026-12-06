@@ -466,7 +466,8 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "אין תשובה",
   "server.settings.signalHomePlaceHelsinki1": "הלסינקי 1",
   "server.settings.signalHomePlaceHelsinki2": "הלסינקי 2",
-  "server.settings.signalHomePlaceSanJose": "סן חוזה",
+  "server.settings.signalHomePlaceSanJose1": "סן חוזה 1",
+  "server.settings.signalHomePlaceSanJose2": "סן חוזה 2",
   "server.settings.signalHomePlaceSydney": "סידני",
   "server.settings.signalHomePlaceSingapore": "סינגפור",
   "server.settings.voiceModel.section": "זיהוי דיבור",
@@ -778,6 +779,9 @@ export const messages = {
   "server.update.autoInstallTitle": "התקנת עדכונים אוטומטית",
   "server.update.autoInstallDescription":
     "{name} מופעל מחדש לתוך עדכון שהורד כשהסוכנים שלו לא פעילים. חברים מתנתקים לזמן קצר ומתחברים שוב אוטומטית.",
+  "server.update.earlyAccessTitle": "גישה מוקדמת",
+  "server.update.earlyAccessDescription": "{name} מקבל כל גרסה בזמן ההפצה שלה, לפני רוב השרתים.",
+  "server.update.earlyAccessUnstable": "עלול להיות לא יציב",
   "server.update.waitingFor": "ממתין: {reasons}.",
   "server.update.disabledTitle": "עדכונים מרחוק כבויים",
   "server.update.disabledDescription":

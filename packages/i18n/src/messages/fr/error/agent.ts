@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Les agents ne peuvent être ajoutés que sur l’ordinateur qui les exécute.",
   "error.agent.joinedServerUpdate": "Un agent d’un serveur rejoint ne peut pas être modifié d’ici.",
   "error.agent.searchQueryRequired": "Une requête de recherche est requise.",
+  "error.agent.searchTimedOut": "La recherche a pris trop de temps. Utilisez des mots plus précis et réessayez.",
+  "error.agent.searchBusy": "Trop de recherches sont en cours. Réessayez dans un instant.",
   "error.agent.messageTooLong": "Le message est trop long.",
   "error.agent.messageOrAttachmentRequired": "Un message ou une pièce jointe est requis.",
   "error.agent.promptAnswersTooLong": "Les réponses sont trop longues.",
@@ -128,6 +130,8 @@ export const messages = {
   "error.agent.promptCancelled": "{provider} a annulé ce message avant son début. Renvoyez le message.",
   "error.agent.toolLoopStopped":
     "{provider} a répété de nombreuses fois une étape en échec, donc OpenBot a arrêté ce tour. Renvoyez le message ou choisissez un autre modèle.",
+  "error.agent.repeatedStepStopped":
+    "{provider} a répété de nombreuses fois la même étape, donc OpenBot a arrêté ce tour. Renvoyez le message ou choisissez un autre modèle.",
   "error.agent.answerCutOff":
     "L’agent s’est arrêté avant de terminer sa réponse, donc la réponse n’est pas complète. Renvoyez le message.",
   "error.agent.compactionConnectionLost":
@@ -189,6 +193,8 @@ export const messages = {
     "Les modèles de secours ne peuvent être réglés que sur l’ordinateur qui exécute l’agent.",
   "error.agent.backupModelsAtLimit":
     "Aucun modèle de secours ne peut prendre le relais : chacun a atteint sa limite d’utilisation ou a échoué il y a peu. Les modèles d’un même compte peuvent partager une limite. Pour continuer, ajoutez un modèle de secours d’un autre fournisseur ou d’un autre compte, ou attendez la réinitialisation.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Aucun modèle de secours ne peut prendre le relais : sous Windows et Linux, ceux de cet agent ne fonctionnent pas avec Espace de travail seul. Passez Accès à Accès complet dans les réglages de l’agent, ajoutez un secours de Claude ou ChatGPT, ou attendez la réinitialisation.",
   "error.agent.taskLimitLocalOnly": "La limite de tâches se règle uniquement sur l’ordinateur qui exécute l’agent.",
   "error.agent.localScriptsOff": "Cet agent n’autorise pas les scripts locaux.",
   "error.agent.localScriptsRateLimited":
@@ -239,4 +245,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "La capture d’écran a échoué. Réessayez.",
   "error.agent.terminalNoAgent": "Le dossier de cet agent n’est pas sur cet ordinateur.",
   "error.agent.terminalFailed": "Le terminal n’a pas pu démarrer.",
+  "error.agent.retryUnavailable": "Ce tour ne peut pas être relancé maintenant.",
+  "error.agent.retryModelUnavailable": "Ce modèle n’est pas disponible pour cet agent en ce moment.",
 } as const satisfies PartialTranslation<typeof source>;

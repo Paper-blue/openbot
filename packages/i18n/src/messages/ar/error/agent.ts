@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.addLocalOnly": "لا يمكن إضافة الوكلاء إلا على الحاسوب الذي يشغّلهم.",
   "error.agent.joinedServerUpdate": "لا يمكن تحديث وكيل على خادم منضم إليه من هنا.",
   "error.agent.searchQueryRequired": "عبارة البحث مطلوبة.",
+  "error.agent.searchTimedOut": "استغرق البحث وقتًا طويلًا. استخدم كلمات أدق وحاول مرة أخرى.",
+  "error.agent.searchBusy": "تعمل عمليات بحث كثيرة الآن. حاول مرة أخرى بعد قليل.",
   "error.agent.messageTooLong": "الرسالة طويلة جدًا.",
   "error.agent.messageOrAttachmentRequired": "رسالة أو مرفق مطلوب.",
   "error.agent.promptAnswersTooLong": "الإجابات على المطالبة طويلة جدًا.",
@@ -105,6 +107,8 @@ export const messages = {
   "error.agent.promptCancelled": "ألغى {provider} هذه الرسالة قبل أن تبدأ. أرسل الرسالة مرة أخرى.",
   "error.agent.toolLoopStopped":
     "كرر {provider} خطوة فاشلة مرات كثيرة، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
+  "error.agent.repeatedStepStopped":
+    "كرر {provider} الخطوة نفسها مرات كثيرة، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
   "error.agent.answerCutOff": "توقف الوكيل قبل أن ينهي إجابته، لذلك الإجابة غير كاملة. أرسل الرسالة مرة أخرى.",
   "error.agent.compactionConnectionLost":
     "توقف الاتصال أثناء ضغط الوكيل لسياقه، لذلك توقفت المهمة. تحقق من اتصالك بالإنترنت، ثم أرسل رسالة للمتابعة.",
@@ -158,6 +162,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "لا يمكن تعيين النماذج الاحتياطية إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.backupModelsAtLimit":
     "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: كل نموذج بلغ حد الاستخدام أو فشل قبل قليل. قد تتشارك نماذج الحساب الواحد حدًا واحدًا. للمتابعة الآن، أضف نموذجًا احتياطيًا من مزوّد آخر أو حساب آخر، أو انتظر إعادة تعيين الحد.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: على Windows وLinux، لا تعمل النماذج الاحتياطية لهذا الوكيل مع «مساحة العمل فقط». للمتابعة الآن، غيّر الأذونات إلى «وصول كامل» في إعدادات الوكيل، أو أضف نموذجًا احتياطيًا من Claude أو ChatGPT، أو انتظر إعادة تعيين الحد.",
   "error.agent.taskLimitLocalOnly": "لا يمكن تعيين حد المهام إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.localScriptsOff": "لا يسمح هذا الوكيل بالسكربتات المحلية.",
   "error.agent.localScriptsRateLimited":
@@ -218,4 +224,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
   "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
   "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
+  "error.agent.retryUnavailable": "لا يمكن إعادة هذه الجولة الآن.",
+  "error.agent.retryModelUnavailable": "هذا النموذج غير متاح لهذا الوكيل الآن.",
 } as const satisfies PartialTranslation<typeof source>;

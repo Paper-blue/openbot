@@ -495,7 +495,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Keine Antwort",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San José",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San José 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San José 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
   "mobile.server.settings.voiceModelDescription":
@@ -1152,6 +1153,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot öffnet die Anmeldeseite des Anbieters auf diesem Telefon. Wenn du etwas zurückkopieren musst, zeigt OpenBot zuerst die Schritte.",
   "mobile.server.providers.connectOnComputer": "Verbinde diesen Anbieter in OpenBot auf einem Computer.",
+  "mobile.server.providers.turnOnOnComputer": "Schalte diesen Anbieter in OpenBot auf einem Computer ein.",
   "mobile.server.providers.signInTo": "Bei {name} anmelden",
   "mobile.server.providers.starting": "Anmeldung wird auf dem Server gestartet…",
   "mobile.server.providers.openPage": "Anmeldeseite öffnen",
@@ -1222,13 +1224,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Installiert",
   "mobile.server.providers.status.notInstalled": "Nicht installiert",
   "mobile.server.providers.status.checking": "Wird geprüft",
+  "mobile.server.providers.status.off": "Aus",
   "mobile.server.providers.addAccountWithCode": "Konto mit Code hinzufügen",
+  "mobile.server.providers.addAccountWithKey": "Konto mit API-Schlüssel hinzufügen",
   "mobile.server.providers.accountSignInWithCode": "Mit Code anmelden",
   "mobile.server.providers.accountsKeyHint":
     "Jeder Agent nutzt ein Konto. Wähle es in den Einstellungen des Agenten. Ein neues Konto braucht einen API-Schlüssel dieses Kontos.",
   "mobile.server.providers.accountChangeKey": "Schlüssel ändern",
   "mobile.server.providers.accountKeyHint":
     "Füge einen API-Schlüssel des {provider}-Kontos ein. Der Schlüssel geht an den Server. Dieses Telefon behält ihn nicht.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Füge einen OpenAI-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. OpenAI berechnet jede Anfrage über den Schlüssel, nicht über einen ChatGPT-Plan. Dieses Telefon speichert den Schlüssel nicht.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Füge einen Anthropic-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. Anthropic berechnet jede Anfrage über den Schlüssel, nicht über einen Claude-Plan. Dieses Telefon speichert den Schlüssel nicht.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Füge einen Gemini-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. Google berechnet jede Anfrage über den Schlüssel, nicht über einen Google-AI-Plan. Dieses Telefon speichert den Schlüssel nicht.",
   "mobile.server.providers.accountKeyChecking": "Schlüssel wird geprüft…",
   "mobile.server.providers.accountKeyAddFailed": "Das Konto konnte nicht hinzugefügt werden. Versuche es erneut.",
   "mobile.server.providers.pool": "Konten bündeln",
@@ -1335,6 +1345,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse nutzt diesen Schlüssel, nicht deine Anmeldung. Entferne den Schlüssel, um deine Anmeldung zu nutzen.",
   "mobile.server.providers.sectionUse": "Verwendung",
+  "mobile.server.providers.useProvider": "{name} verwenden",
+  "mobile.server.providers.turnOnToUse": "Schalte {name} ein, um ihn zu verwenden.",
   "mobile.server.providers.unused": "Kein Agent nutzt ihn",
   "mobile.server.providers.usedByCount": { one: "1 Agent nutzt ihn", other: "{count} Agenten nutzen ihn" },
   "mobile.server.providers.defaultForNew": "Standard für neue Agenten",
@@ -1511,6 +1523,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Updates automatisch installieren",
   "mobile.server.update.autoInstallDescription":
     "{name} startet mit einem heruntergeladenen Update neu, sobald seine Agenten inaktiv sind. Mitglieder werden kurz getrennt und automatisch erneut verbunden.",
+  "mobile.server.update.earlyAccessTitle": "Früher Zugang",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} erhält jede Version, während sie verteilt wird, vor den meisten Servern.",
   "mobile.server.update.waitingFor": "Warten auf {reasons}.",
   "mobile.server.update.disabledTitle": "Remote-Updates sind deaktiviert",
   "mobile.server.update.disabledDescription":

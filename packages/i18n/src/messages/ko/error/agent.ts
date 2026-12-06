@@ -37,6 +37,8 @@ export const messages = {
   "error.agent.addLocalOnly": "에이전트는 실행하는 컴퓨터에서만 추가할 수 있어요.",
   "error.agent.joinedServerUpdate": "참여한 서버의 에이전트는 여기서 업데이트할 수 없어요.",
   "error.agent.searchQueryRequired": "검색어가 필요해요.",
+  "error.agent.searchTimedOut": "검색이 너무 오래 걸렸어요. 더 구체적인 단어로 다시 시도해 주세요.",
+  "error.agent.searchBusy": "지금 실행 중인 검색이 너무 많아요. 잠시 후 다시 시도해 주세요.",
   "error.agent.messageTooLong": "메시지가 너무 길어요.",
   "error.agent.messageOrAttachmentRequired": "메시지 또는 첨부 파일이 필요해요.",
   "error.agent.promptAnswersTooLong": "프롬프트 답변이 너무 길어요.",
@@ -116,6 +118,8 @@ export const messages = {
   "error.agent.promptCancelled": "{provider}이(가) 시작 전에 이 메시지를 취소했어요. 메시지를 다시 보내 주세요.",
   "error.agent.toolLoopStopped":
     "{provider}이(가) 실패한 단계를 여러 번 반복해서 OpenBot이 이 턴을 중지했습니다. 메시지를 다시 보내거나 다른 모델을 선택하세요.",
+  "error.agent.repeatedStepStopped":
+    "{provider}이(가) 같은 단계를 여러 번 반복해서 OpenBot이 이 턴을 중지했습니다. 메시지를 다시 보내거나 다른 모델을 선택하세요.",
   "error.agent.answerCutOff": "에이전트가 답변을 마치기 전에 멈춰서 답변이 완전하지 않습니다. 메시지를 다시 보내세요.",
   "error.agent.compactionConnectionLost":
     "에이전트가 컨텍스트를 압축하는 동안 연결이 끊겨 작업이 멈췄어요. 인터넷 연결을 확인한 다음 메시지를 보내 계속해 주세요.",
@@ -170,6 +174,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "백업 모델은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.backupModelsAtLimit":
     "지금은 대신 이어받을 백업 모델이 없어요. 각 백업 모델이 사용 한도에 도달했거나 조금 전에 실패했어요. 한 계정의 모델들은 한도를 함께 쓸 수 있어요. 지금 계속하려면 다른 제공업체나 다른 계정의 백업 모델을 추가하거나, 한도가 초기화될 때까지 기다리세요.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "지금은 대신 이어받을 백업 모델이 없어요. Windows와 Linux에서는 이 에이전트의 백업 모델이 '워크스페이스만'에서 작동하지 않아요. 지금 계속하려면 에이전트 설정에서 권한을 '전체 접근'으로 바꾸거나, Claude 또는 ChatGPT 백업 모델을 추가하거나, 한도가 초기화될 때까지 기다리세요.",
   "error.agent.taskLimitLocalOnly": "작업 한도는 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.localScriptsOff": "이 에이전트는 로컬 스크립트를 허용하지 않아요.",
   "error.agent.localScriptsRateLimited":
@@ -231,4 +237,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "화면 캡처에 실패했어요. 다시 시도해 주세요.",
   "error.agent.terminalNoAgent": "이 에이전트의 폴더가 이 컴퓨터에 없습니다.",
   "error.agent.terminalFailed": "터미널을 시작할 수 없습니다.",
+  "error.agent.retryUnavailable": "지금은 이 턴을 다시 시도할 수 없습니다.",
+  "error.agent.retryModelUnavailable": "지금은 이 에이전트에서 이 모델을 사용할 수 없습니다.",
 } as const satisfies PartialTranslation<typeof source>;

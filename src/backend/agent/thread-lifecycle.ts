@@ -188,6 +188,7 @@ export interface ThreadLifecycleHooks {
   logReleaseFailure(provider: AgentProvider, error: unknown): void;
   reportMcpDrops(provider: AgentProvider, drops: readonly McpServerDrop[]): void;
   logHandoffReadFailure(provider: AgentProvider, error: unknown): void;
+  endThreadWork(externalThreadId: string): void;
 }
 
 export interface ThreadLifecycleOptions {
@@ -203,6 +204,7 @@ export interface ThreadLifecycleOptions {
   mcpProxyFingerprint?: (configs: readonly McpServerConfig[]) => Effect.Effect<string | null, McpOperationError>;
   mcpProxiedServerIds?: (configs: readonly McpServerConfig[]) => readonly string[];
   agentEnvironment?: (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>>;
+  codexCommandCertificates?: () => Readonly<{ SSL_CERT_FILE?: string }>;
   passwordVaultConnected?: () => boolean;
   vaultItems?: (agentId: string) => VaultContents;
   serverHost?: boolean;
@@ -238,6 +240,7 @@ export class ThreadLifecycle {
   ) => Effect.Effect<string | null, McpOperationError>;
   readonly #mcpProxiedServerIds: (configs: readonly McpServerConfig[]) => readonly string[];
   readonly #agentEnvironment: () => Readonly<Record<string, string>>;
+  readonly #codexCommandCertificates: () => Readonly<{ SSL_CERT_FILE?: string }>;
   readonly #passwordVaultConnected: () => boolean;
   readonly #vaultItems: (agentId: string) => VaultContents;
   readonly #serverHost: boolean;
@@ -262,6 +265,7 @@ export class ThreadLifecycle {
   readonly #archiveRetries: CodexArchiveRetries;
   readonly #pendingRuntimeRefreshes = new Set<string>();
   readonly #mcpRuntimeRefreshes = new Set<string>();
+  readonly #threadRuntimeRefreshes = new Map<string, number>();
   readonly #pendingStarts = new Map<string, number>();
   readonly #pendingMainStarts = new Map<string, number>();
   readonly #idleReleases = new Map<string, Deferred.Deferred<void>>();
@@ -283,6 +287,7 @@ export class ThreadLifecycle {
     this.#mcpProxyFingerprint = options.mcpProxyFingerprint ?? (() => Effect.succeed(null));
     this.#mcpProxiedServerIds = options.mcpProxiedServerIds ?? (() => []);
     this.#agentEnvironment = options.agentEnvironment ?? (() => ({}));
+    this.#codexCommandCertificates = options.codexCommandCertificates ?? (() => ({}));
     this.#passwordVaultConnected = options.passwordVaultConnected ?? (() => false);
     this.#vaultItems = options.vaultItems ?? (() => ({ available: false, cards: false, contacts: false }));
     this.#serverHost = options.serverHost ?? false;
@@ -312,6 +317,22 @@ export class ThreadLifecycle {
 
   runtimeRefreshPending(agentId: string): boolean {
     return this.#pendingRuntimeRefreshes.has(agentId);
+  }
+
+  threadRuntimeMarks(): Map<string, number> {
+    return new Map(
+      this.#store
+        .list()
+        .flatMap((agent) => this.#store.database.activeProviderSessionThreads(agent.id))
+        .map((threadId) => [threadId, this.#threadRuntimeRefreshes.get(threadId) ?? 0]),
+    );
+  }
+
+  threadRuntimeUnchanged(threadId: string, mark: number): boolean {
+    return (
+      (this.#threadRuntimeRefreshes.get(threadId) ?? 0) === mark &&
+      this.#store.database.listProviderSessions(threadId).some((session) => session.state === "active")
+    );
   }
 
   readonly refreshAgentRuntime = Effect.fn("ThreadLifecycle.refreshAgentRuntime")(function* (
@@ -596,6 +617,7 @@ export class ThreadLifecycle {
     owner: AgentSummary,
     client: AgentClient,
     routineThreadId?: string,
+    shortPromptCache = false,
   ) {
     const chatThreadId = yield* this.#store.ensureThreadId(owner.id).pipe(toThreadOperationFailed);
     const publicThreadId = routineThreadId ?? chatThreadId;
@@ -611,7 +633,12 @@ export class ThreadLifecycle {
     const response = yield* client
       .request(
         "thread/start",
-        { ...waitingForMcpStartup(params), ephemeral: false, persistSession: false },
+        {
+          ...waitingForMcpStartup(params),
+          ephemeral: false,
+          persistSession: false,
+          ...(shortPromptCache ? { shortPromptCache } : {}),
+        },
         decodeThreadResponse,
       )
       .pipe(toThreadOperationFailed);
@@ -633,6 +660,7 @@ export class ThreadLifecycle {
     const client = this.#conversation.openClientFor(externalThreadId);
     yield* this.#releaseProviderSession(externalThreadId, client);
     if (archive && client) yield* this.#archiveSession(client, externalThreadId);
+    this.#hooks.endThreadWork(externalThreadId);
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);
     this.#givenTurnContext.delete(externalThreadId);
@@ -967,7 +995,10 @@ export class ThreadLifecycle {
           toThreadOperationFailed,
         )),
         ...Object.fromEntries(
-          Object.entries(environment).map(([name, value]) => [`shell_environment_policy.set.${name}`, value]),
+          Object.entries({ ...this.#codexCommandCertificates(), ...environment }).map(([name, value]) => [
+            `shell_environment_policy.set.${name}`,
+            value,
+          ]),
         ),
       },
     };
@@ -1327,7 +1358,7 @@ export class ThreadLifecycle {
       mcpToolsByToolCall,
       catalogAsMcpTools: client.catalogAsMcpTools?.(agent.model) === true,
       openCodeExecute: client.openCodeExecute?.(agent.model) === true,
-      ...(client.provider === "antigravity" ? { toolCatalog: toolCatalogNames(client.provider) } : {}),
+      ...(mcpToolsByToolCall ? { toolCatalog: toolCatalogNames(client.provider) } : {}),
       instructionsFileName: instructionsFile.fileName,
       instructionsFile: instructionsFile.file,
     };
@@ -1562,6 +1593,7 @@ export class ThreadLifecycle {
     const session = this.#store.database.activeProviderSession(publicThreadId, agent.provider);
     if (session?.externalSessionId !== externalThreadId) return;
     this.#store.database.deactivateProviderSessions(publicThreadId);
+    this.#hooks.endThreadWork(externalThreadId);
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);
     this.#givenTurnContext.delete(externalThreadId);
@@ -1678,6 +1710,7 @@ export class ThreadLifecycle {
     threadId: string,
     reloadProvider: AgentProvider | null = null,
   ) {
+    this.#threadRuntimeRefreshes.set(threadId, (this.#threadRuntimeRefreshes.get(threadId) ?? 0) + 1);
     const sessions = this.#store.database.listProviderSessions(threadId).filter((one) => one.state === "active");
     if (reloadProvider && sessions.length > 0 && sessions.every((one) => one.provider === reloadProvider)) {
       for (const session of sessions) {
@@ -1690,6 +1723,7 @@ export class ThreadLifecycle {
     this.#failedTurnImages.delete(threadId);
     for (const session of sessions) {
       yield* this.#releaseProviderSession(session.externalSessionId);
+      this.#hooks.endThreadWork(session.externalSessionId);
       this.#conversation.unbindThread(session.externalSessionId);
       this.#conversation.unloadThread(session.externalSessionId);
       this.#compaction.forgetThread(session.externalSessionId);

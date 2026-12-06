@@ -108,9 +108,12 @@ export const messages = {
     "Les dossiers dans des dossiers ne sont pas pris en charge par cette connexion.",
   "error.team.libraryFoldersUnsupported":
     "Les dossiers de la Bibliothèque ne sont pas pris en charge par cette connexion.",
+  "error.team.dashboardUnsupported": "Cette connexion ne prend pas en charge le Tableau de bord.",
   "error.team.workflowFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers de workflows.",
   "error.team.agentNotificationLevelsUnsupported":
     "Ce serveur ne peut pas garder votre propre niveau de notifications pour chaque agent. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+  "error.team.notificationRulesUnsupported":
+    "Ce serveur ne peut pas garder vos règles de notifications. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.sidebarPinsUnsupported":
     "Ce serveur ne peut pas garder vos discussions épinglées pour tous vos appareils. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.agentInstructionsUnsupported":
@@ -233,6 +236,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Cette connexion ne prend pas en charge les attentes ouvertes.",
   "error.team.pendingApprovalUnsupported": "Cette connexion ne permet pas de lire une approbation complète.",
   "error.team.pendingPromptsUnsupported": "Cette connexion ne permet pas de lire les questions ouvertes.",
+  "error.team.attentionQueueUnsupported": "Cette connexion ne permet pas de lire la liste de ce qui vous attend.",
   "error.team.phoneFeedbackUnsupported":
     "Cette connexion ne permet pas d'envoyer un rapport depuis l'app du téléphone.",
   "error.team.messagePinsUnsupported": "Cette connexion ne prend pas en charge les messages épinglés.",
@@ -248,4 +252,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Cette connexion ne prend pas en charge le réglage du contenu distant. Mettez à jour OpenBot sur le serveur.",
   "error.team.remoteChatContentRequired": "Le réglage du contenu distant doit être activé ou désactivé.",
+  "error.team.turnRetryUnsupported": "Ce serveur ne peut pas relancer un tour. Mettez à jour OpenBot sur le serveur.",
+  "error.team.retryModelInvalid": "Le modèle du nouvel essai n’est pas valide.",
 } as const satisfies PartialTranslation<typeof source>;

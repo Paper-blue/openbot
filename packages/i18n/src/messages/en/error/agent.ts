@@ -36,6 +36,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.addLocalOnly": "Agents can only be added on the computer that runs them.",
   "error.agent.joinedServerUpdate": "An agent on a joined server cannot be updated from here.",
   "error.agent.searchQueryRequired": "A search query is required.",
+  "error.agent.searchTimedOut": "The search took too long. Use more specific words and try again.",
+  "error.agent.searchBusy": "Too many searches run now. Try again soon.",
   "error.agent.messageTooLong": "Message is too long.",
   "error.agent.messageOrAttachmentRequired": "A message or attachment is required.",
   "error.agent.promptAnswersTooLong": "Prompt answers are too long.",
@@ -114,6 +116,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.promptCancelled": "{provider} cancelled this message before it started. Send the message again.",
   "error.agent.toolLoopStopped":
     "{provider} repeated a failed step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
+  "error.agent.repeatedStepStopped":
+    "{provider} repeated the same step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
   "error.agent.answerCutOff":
     "The agent stopped before it finished its answer, so the answer is not complete. Send the message again.",
   "error.agent.compactionConnectionLost":
@@ -169,6 +173,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.backupModelsLocalOnly": "Backup models can only be set on the computer that runs the agent.",
   "error.agent.backupModelsAtLimit":
     "No backup model can take over now: each one reached its usage limit or failed a short time ago. Models of one account can share one limit. To continue now, add a backup model from another provider or another account, or wait for the reset.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "No backup model can take over now: on Windows and Linux, the backup models of this agent do not work with Workspace only. To continue now, change Permissions to Full access in the agent settings, add a backup model from Claude or ChatGPT, or wait for the reset.",
   "error.agent.taskLimitLocalOnly": "The task limit can only be set on the computer that runs the agent.",
   "error.agent.localScriptsOff": "This agent does not allow local scripts.",
   "error.agent.localScriptsRateLimited":
@@ -230,4 +236,6 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureFailed": "The screen capture failed. Try again.",
   "error.agent.terminalNoAgent": "The folder of this agent is not on this computer.",
   "error.agent.terminalFailed": "The terminal could not start.",
+  "error.agent.retryUnavailable": "This turn cannot be retried now.",
+  "error.agent.retryModelUnavailable": "This model is not available for this agent now.",
 });

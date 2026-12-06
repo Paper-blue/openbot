@@ -490,7 +490,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Pas de réponse",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San José",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San José 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San José 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapour",
   "mobile.server.settings.voiceModelDescription":
@@ -1128,6 +1129,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot ouvre la page de connexion du fournisseur sur ce téléphone. Si vous devez recopier quelque chose, OpenBot affiche d'abord les étapes.",
   "mobile.server.providers.connectOnComputer": "Connectez ce fournisseur dans OpenBot sur un ordinateur.",
+  "mobile.server.providers.turnOnOnComputer": "Activez ce fournisseur dans OpenBot sur un ordinateur.",
   "mobile.server.providers.signInTo": "Se connecter à {name}",
   "mobile.server.providers.starting": "Démarrage de la connexion sur le serveur…",
   "mobile.server.providers.openPage": "Ouvrir la page de connexion",
@@ -1197,13 +1199,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Installé",
   "mobile.server.providers.status.notInstalled": "Non installé",
   "mobile.server.providers.status.checking": "Vérification",
+  "mobile.server.providers.status.off": "Désactivé",
   "mobile.server.providers.addAccountWithCode": "Ajouter un compte par code",
+  "mobile.server.providers.addAccountWithKey": "Ajouter un compte par clé d’API",
   "mobile.server.providers.accountSignInWithCode": "Connexion par code",
   "mobile.server.providers.accountsKeyHint":
     "Chaque agent utilise un compte. Choisissez-le dans les réglages de l'agent. Un nouveau compte a besoin d'une clé API de ce compte.",
   "mobile.server.providers.accountChangeKey": "Changer la clé",
   "mobile.server.providers.accountKeyHint":
     "Collez une clé API du compte {provider}. La clé va au serveur. Ce téléphone ne la garde pas.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Collez une clé d’API OpenAI. Le serveur la garde pour ce compte uniquement. OpenAI facture chaque requête à la clé, pas à un forfait ChatGPT. Ce téléphone ne garde pas la clé.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Collez une clé d’API Anthropic. Le serveur la garde pour ce compte uniquement. Anthropic facture chaque requête à la clé, pas à un forfait Claude. Ce téléphone ne garde pas la clé.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Collez une clé d’API Gemini. Le serveur la garde pour ce compte uniquement. Google facture chaque requête à la clé, pas à un forfait Google AI. Ce téléphone ne garde pas la clé.",
   "mobile.server.providers.accountKeyChecking": "Vérification de la clé…",
   "mobile.server.providers.accountKeyAddFailed": "Impossible d'ajouter le compte. Réessayez.",
   "mobile.server.providers.pool": "Regrouper les comptes",
@@ -1310,6 +1320,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse utilise cette clé, pas votre connexion. Pour utiliser votre connexion, supprimez la clé.",
   "mobile.server.providers.sectionUse": "Utilisation",
+  "mobile.server.providers.useProvider": "Utiliser {name}",
+  "mobile.server.providers.turnOnToUse": "Activez {name} pour l'utiliser.",
   "mobile.server.providers.unused": "Aucun agent ne l’utilise",
   "mobile.server.providers.usedByCount": { one: "1 agent l’utilise", other: "{count} agents l’utilisent" },
   "mobile.server.providers.defaultForNew": "Par défaut pour les nouveaux agents",
@@ -1486,6 +1498,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Installer les mises à jour automatiquement",
   "mobile.server.update.autoInstallDescription":
     "{name} redémarre sur une mise à jour téléchargée quand ses agents sont inactifs. Les membres sont déconnectés brièvement, puis se reconnectent automatiquement.",
+  "mobile.server.update.earlyAccessTitle": "Accès anticipé",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} reçoit chaque version pendant son déploiement, avant la plupart des serveurs.",
   "mobile.server.update.waitingFor": "En attente : {reasons}.",
   "mobile.server.update.disabledTitle": "Les mises à jour à distance sont désactivées",
   "mobile.server.update.disabledDescription":

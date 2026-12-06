@@ -4,7 +4,7 @@ import { useCSSVariable } from "uniwind";
 import { useAppLock } from "@/features/app-lock/model/app-lock";
 import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
-import { buildWatchSnapshot } from "@/features/watch/model/watch-snapshot";
+import { buildWatchSnapshot, WATCH_SNAPSHOT_LIVE_KEYS } from "@/features/watch/model/watch-snapshot";
 import { useMobileWorkspaceActions, useMobileWorkspaceSelector } from "@/features/workspace/context/workspace-store";
 import { phoneSidebarPins } from "@/features/workspace/model/agent-pins";
 import { showsOnline } from "@/features/workspace/model/server-status";
@@ -105,6 +105,7 @@ function WidgetKitSync({
   const actions = useMobileWorkspaceActions();
   const liveState = actions.liveState;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
+  const folderPinsByServer = useMobileWorkspaceSelector((current) => current.folderPinsByServer);
   const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
   const serversRef = useRef(servers);
@@ -140,6 +141,7 @@ function WidgetKitSync({
         const current = preferences[serverId];
         return current ? phoneSidebarPins(current) : [];
       },
+      folderPins: (serverId) => folderPinsByServer[serverId] ?? [],
       layout: (serverId) => sidebarByServer[serverId]?.layout ?? null,
       paused: false,
       live: liveState.get(),
@@ -171,7 +173,20 @@ function WidgetKitSync({
       text,
       accent,
     });
-  }, [locked, kit, agents, servers, preferences, sidebarByServer, liveState, actions, text, accent, routines]);
+  }, [
+    locked,
+    kit,
+    agents,
+    servers,
+    preferences,
+    sidebarByServer,
+    folderPinsByServer,
+    liveState,
+    actions,
+    text,
+    accent,
+    routines,
+  ]);
   const buildRef = useRef(build);
   buildRef.current = build;
 
@@ -243,7 +258,7 @@ function WidgetKitSync({
         send();
       }, SEND_DELAY_MS);
     };
-    const unsubscribe = liveState.subscribe(schedule);
+    const unsubscribe = liveState.subscribeKeys(WATCH_SNAPSHOT_LIVE_KEYS, schedule);
     const channelUnsubscribes = servers.map((server) => actions.channelStore.subscribe(server.id, schedule));
     return () => {
       unsubscribe();

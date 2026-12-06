@@ -37,6 +37,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Agentów można dodawać tylko na komputerze, na którym działają.",
   "error.agent.joinedServerUpdate": "Agenta na dołączonym serwerze nie można stąd zaktualizować.",
   "error.agent.searchQueryRequired": "Wymagane jest zapytanie wyszukiwania.",
+  "error.agent.searchTimedOut": "Wyszukiwanie trwało zbyt długo. Użyj dokładniejszych słów i spróbuj ponownie.",
+  "error.agent.searchBusy": "Trwa zbyt wiele wyszukiwań. Spróbuj ponownie za chwilę.",
   "error.agent.messageTooLong": "Wiadomość jest za długa.",
   "error.agent.messageOrAttachmentRequired": "Wymagana jest wiadomość lub załącznik.",
   "error.agent.promptAnswersTooLong": "Odpowiedzi na pytania są za długie.",
@@ -117,6 +119,8 @@ export const messages = {
   "error.agent.promptCancelled": "{provider} anulował tę wiadomość, zanim się zaczęła. Wyślij wiadomość ponownie.",
   "error.agent.toolLoopStopped":
     "{provider} wiele razy powtórzył nieudany krok, więc OpenBot zatrzymał tę turę. Wyślij wiadomość ponownie lub wybierz inny model.",
+  "error.agent.repeatedStepStopped":
+    "{provider} wiele razy powtórzył ten sam krok, więc OpenBot zatrzymał tę turę. Wyślij wiadomość ponownie lub wybierz inny model.",
   "error.agent.answerCutOff":
     "Agent zatrzymał się przed ukończeniem odpowiedzi, więc odpowiedź jest niepełna. Wyślij wiadomość ponownie.",
   "error.agent.compactionConnectionLost":
@@ -173,6 +177,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "Modele zapasowe można ustawić tylko na komputerze, na którym działa agent.",
   "error.agent.backupModelsAtLimit":
     "Żaden model zapasowy nie może teraz przejąć pracy: każdy osiągnął limit użycia lub niedawno zawiódł. Modele jednego konta mogą mieć wspólny limit. Aby kontynuować teraz, dodaj model zapasowy od innego dostawcy lub z innego konta albo poczekaj na odnowienie limitu.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Żaden model zapasowy nie może przejąć pracy: w Windows i Linux modele zapasowe tego agenta nie działają z ustawieniem Tylko obszar roboczy. Zmień Dostęp na Pełny dostęp w ustawieniach agenta, dodaj model zapasowy od Claude lub ChatGPT albo poczekaj na odnowienie limitu.",
   "error.agent.taskLimitLocalOnly": "Limit zadań można ustawić tylko na komputerze, na którym działa agent.",
   "error.agent.localScriptsOff": "Ten agent nie zezwala na lokalne skrypty.",
   "error.agent.localScriptsRateLimited":
@@ -225,4 +231,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "Przechwycenie ekranu nie powiodło się. Spróbuj ponownie.",
   "error.agent.terminalNoAgent": "Folderu tego agenta nie ma na tym komputerze.",
   "error.agent.terminalFailed": "Nie udało się uruchomić terminala.",
+  "error.agent.retryUnavailable": "Tej tury nie można teraz ponowić.",
+  "error.agent.retryModelUnavailable": "Ten model nie jest teraz dostępny dla tego agenta.",
 } as const satisfies PartialTranslation<typeof source>;

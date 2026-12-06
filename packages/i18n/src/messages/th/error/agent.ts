@@ -34,6 +34,8 @@ export const messages = {
   "error.agent.addLocalOnly": "เพิ่มเอเจนต์ได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.joinedServerUpdate": "อัปเดตเอเจนต์บนเซิร์ฟเวอร์ที่เข้าร่วมจากที่นี่ไม่ได้",
   "error.agent.searchQueryRequired": "ต้องระบุคำค้นหา",
+  "error.agent.searchTimedOut": "การค้นหาใช้เวลานานเกินไป ใช้คำที่เจาะจงมากขึ้นแล้วลองอีกครั้ง",
+  "error.agent.searchBusy": "มีการค้นหาที่ทำงานอยู่มากเกินไป ลองอีกครั้งในอีกสักครู่",
   "error.agent.messageTooLong": "ข้อความยาวเกินไป",
   "error.agent.messageOrAttachmentRequired": "ต้องมีข้อความหรือไฟล์แนบ",
   "error.agent.promptAnswersTooLong": "คำตอบของพรอมต์ยาวเกินไป",
@@ -98,6 +100,7 @@ export const messages = {
   "error.agent.stepStalled": "ขั้นตอน “{detail}” ไม่มีความคืบหน้าเป็นเวลานาน OpenBot จึงจบรอบนี้ ส่งข้อความอีกครั้ง",
   "error.agent.promptCancelled": "{provider} ยกเลิกข้อความนี้ก่อนที่จะเริ่ม ส่งข้อความอีกครั้ง",
   "error.agent.toolLoopStopped": "{provider} ทำขั้นตอนที่ล้มเหลวซ้ำหลายครั้ง OpenBot จึงหยุดรอบนี้ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น",
+  "error.agent.repeatedStepStopped": "{provider} ทำขั้นตอนเดิมซ้ำหลายครั้ง OpenBot จึงหยุดรอบนี้ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.agent.answerCutOff": "เอเจนต์หยุดก่อนตอบเสร็จ คำตอบจึงไม่สมบูรณ์ ส่งข้อความอีกครั้ง",
   "error.agent.compactionConnectionLost":
     "การเชื่อมต่อหยุดลงระหว่างที่เอเจนต์ย่อบริบท งานจึงหยุด ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคุณ แล้วส่งข้อความเพื่อดำเนินการต่อ",
@@ -147,6 +150,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "ตั้งค่าโมเดลสำรองได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.backupModelsAtLimit":
     "ตอนนี้ไม่มีโมเดลสำรองที่ทำงานแทนได้ เพราะแต่ละโมเดลถึงขีดจำกัดการใช้งานหรือเพิ่งล้มเหลวไปไม่นาน โมเดลในบัญชีเดียวกันอาจใช้ขีดจำกัดร่วมกัน หากต้องการทำงานต่อตอนนี้ ให้เพิ่มโมเดลสำรองจากผู้ให้บริการอื่นหรือบัญชีอื่น หรือรอให้ขีดจำกัดรีเซ็ต",
+  "error.agent.backupModelsWorkspaceOnly":
+    'ตอนนี้ไม่มีโมเดลสำรองที่ทำงานแทนได้ เพราะบน Windows และ Linux โมเดลสำรองของเอเจนต์นี้ใช้กับ "เฉพาะเวิร์กสเปซ" ไม่ได้ หากต้องการทำงานต่อตอนนี้ ให้เปลี่ยนสิทธิ์เป็น "เข้าถึงเต็มรูปแบบ" ในการตั้งค่าเอเจนต์ เพิ่มโมเดลสำรองจาก Claude หรือ ChatGPT หรือรอให้ขีดจำกัดรีเซ็ต',
   "error.agent.taskLimitLocalOnly": "ตั้งค่าขีดจำกัดงานได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.localScriptsOff": "เอเจนต์นี้ไม่อนุญาตสคริปต์ในเครื่อง",
   "error.agent.localScriptsRateLimited":
@@ -203,4 +208,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "จับภาพหน้าจอไม่สำเร็จ ลองอีกครั้ง",
   "error.agent.terminalNoAgent": "โฟลเดอร์ของเอเจนต์นี้ไม่ได้อยู่บนคอมพิวเตอร์เครื่องนี้",
   "error.agent.terminalFailed": "เริ่มเทอร์มินัลไม่สำเร็จ",
+  "error.agent.retryUnavailable": "ลองเทิร์นนี้ใหม่ตอนนี้ไม่ได้",
+  "error.agent.retryModelUnavailable": "โมเดลนี้ใช้กับเอเจนต์นี้ไม่ได้ในตอนนี้",
 } as const satisfies PartialTranslation<typeof source>;

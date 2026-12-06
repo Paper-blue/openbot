@@ -73,7 +73,10 @@ import {
   PROMPT_CACHE_TTL_PI_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
-import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
+  PROVIDER_ACCOUNT_KEYS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import { providerAccountRelay } from "@openbot/contracts/team-protocol/provider-account-relays";
@@ -83,6 +86,7 @@ import { PROVIDER_ENVIRONMENT_CAPABILITY } from "@openbot/contracts/team-protoco
 import { providerSignInRelay } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
 import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
+import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import {
   PROVIDERS_ADMIN_CODE_SIGN_IN_PROVIDERS,
   PROVIDERS_ADMIN_ROUTES,
@@ -150,6 +154,7 @@ import {
   setLiveVoiceAccount,
   setProviderAccountPool,
   setProviderApiKey,
+  setProviderUse,
   signInRelayStatus,
   signOutProvider,
   startProviderAccountCodeLogin,
@@ -246,6 +251,26 @@ export function isProviderKeyAccount(provider: AgentProviderId, accountId: strin
   return providerAccountsAreKeys(provider) && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
 }
 
+export function usesAccountKey(
+  provider: AgentProviderId,
+  account: { readonly id: string; readonly usesApiKey?: boolean | undefined },
+): boolean {
+  return (
+    isProviderKeyAccount(provider, account.id) ||
+    (account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && account.usesApiKey === true)
+  );
+}
+
+export function apiKeyAccountsOffered(
+  provider: AgentProviderId,
+  accounts: { readonly connectKey: unknown; readonly apiKeyAccounts: boolean } | null | undefined,
+): boolean {
+  return (
+    Boolean(accounts?.connectKey && accounts.apiKeyAccounts) &&
+    agentProviderDescriptor(provider).accountApiKeySignIn === true
+  );
+}
+
 export interface ProviderRow {
   id: AgentProviderId;
   name: string;
@@ -302,6 +327,7 @@ export function providerRows(
 export function providerStatusText(row: ProviderRow): { key: MobileTextKey } | { percent: number } {
   const { runtime, updatable } = row;
   const state = row.status?.state ?? "not-installed";
+  if (row.status?.off) return { key: "mobile.server.providers.status.off" };
   if (runtime?.phase === "downloading" && runtime.message)
     return { key: "mobile.server.providers.status.updateWaiting" };
   if (runtime?.phase === "downloading") return { percent: Math.max(0, Math.min(100, runtime.progress ?? 0)) / 100 };
@@ -477,6 +503,7 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
             ? (provider: AgentProviderId, accountId: string | null, key: string): Promise<void> =>
                 runTeamRequest(connectProviderAccountKey(request, { provider, accountId, key }))
             : null,
+          apiKeyAccounts: has(PROVIDER_ACCOUNT_KEYS_CAPABILITY) && has(PROVIDER_ACCOUNT_API_KEYS_CAPABILITY),
           startRelay: async (provider: AgentProviderId, accountId: string | null): Promise<string> => {
             if (!accountRelay || !isOneOf(accountRelay.providers, provider))
               throw new Error(currentText().t("mobile.server.providers.signInUnsupported"));
@@ -571,6 +598,12 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
             runTeamRequest(providerUsageResets(request, provider)),
           reset: (provider: AgentProviderId, accountId: string): Promise<ProviderUsageResetOutcome> =>
             runTeamRequest(resetProviderUsage(request, { provider, accountId })),
+        }
+      : null,
+    providerUse: has(PROVIDER_USE_CAPABILITY)
+      ? {
+          set: (provider: AgentProviderId, on: boolean): Promise<AgentProviderId[]> =>
+            runTeamRequest(setProviderUse(request, provider, on)),
         }
       : null,
     defaultProvider: has(PROVIDER_DEFAULT_CAPABILITY)

@@ -38,6 +38,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Gli agenti si possono aggiungere solo sul computer che li esegue.",
   "error.agent.joinedServerUpdate": "Un agente su un server a cui ti sei unito non si può aggiornare da qui.",
   "error.agent.searchQueryRequired": "Serve un testo di ricerca.",
+  "error.agent.searchTimedOut": "La ricerca ha richiesto troppo tempo. Usa parole più precise e riprova.",
+  "error.agent.searchBusy": "Ci sono troppe ricerche in corso. Riprova tra poco.",
   "error.agent.messageTooLong": "Il messaggio è troppo lungo.",
   "error.agent.messageOrAttachmentRequired": "Serve un messaggio o un allegato.",
   "error.agent.promptAnswersTooLong": "Le risposte al prompt sono troppo lunghe.",
@@ -125,6 +127,8 @@ export const messages = {
     "{provider} ha annullato questo messaggio prima che iniziasse. Invia di nuovo il messaggio.",
   "error.agent.toolLoopStopped":
     "{provider} ha ripetuto molte volte un passaggio non riuscito, quindi OpenBot ha interrotto questo turno. Invia di nuovo il messaggio o scegli un altro modello.",
+  "error.agent.repeatedStepStopped":
+    "{provider} ha ripetuto molte volte lo stesso passaggio, quindi OpenBot ha interrotto questo turno. Invia di nuovo il messaggio o scegli un altro modello.",
   "error.agent.answerCutOff":
     "L’agente si è fermato prima di finire la risposta, quindi la risposta non è completa. Invia di nuovo il messaggio.",
   "error.agent.compactionConnectionLost":
@@ -183,6 +187,8 @@ export const messages = {
     "I modelli di riserva si possono impostare solo sul computer che esegue l'agente.",
   "error.agent.backupModelsAtLimit":
     "Nessun modello di riserva può subentrare ora: ognuno ha raggiunto il limite di utilizzo o ha avuto un errore poco fa. I modelli di un account possono condividere un limite. Per continuare, aggiungi un modello di riserva di un altro provider o di un altro account, oppure attendi il ripristino.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Nessun modello di riserva può subentrare: su Windows e Linux, quelli di questo agente non funzionano con Solo workspace. Imposta Permessi su Accesso completo nelle impostazioni dell'agente, aggiungi un modello di riserva di Claude o ChatGPT, oppure attendi il ripristino.",
   "error.agent.taskLimitLocalOnly": "Il limite di attività si può impostare solo sul computer che esegue l'agente.",
   "error.agent.localScriptsOff": "Questo agente non consente gli script locali.",
   "error.agent.localScriptsRateLimited":
@@ -235,4 +241,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "L'acquisizione dello schermo non è riuscita. Riprova.",
   "error.agent.terminalNoAgent": "La cartella di questo agente non è su questo computer.",
   "error.agent.terminalFailed": "Impossibile avviare il terminale.",
+  "error.agent.retryUnavailable": "Questo turno non può essere ripetuto ora.",
+  "error.agent.retryModelUnavailable": "Questo modello ora non è disponibile per questo agente.",
 } as const satisfies PartialTranslation<typeof source>;

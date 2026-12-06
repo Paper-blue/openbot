@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.addLocalOnly": "助手只能在运行它们的电脑上添加。",
   "error.agent.joinedServerUpdate": "无法从这里更新已加入服务器上的助手。",
   "error.agent.searchQueryRequired": "需要提供搜索关键词。",
+  "error.agent.searchTimedOut": "搜索用时过长。请使用更具体的词语后重试。",
+  "error.agent.searchBusy": "当前运行的搜索过多。请稍后重试。",
   "error.agent.messageTooLong": "消息过长。",
   "error.agent.messageOrAttachmentRequired": "需要提供消息或附件。",
   "error.agent.promptAnswersTooLong": "提示词回答过长。",
@@ -98,6 +100,8 @@ export const messages = {
   "error.agent.promptCancelled": "{provider} 在开始处理前取消了这条消息。请重新发送消息。",
   "error.agent.toolLoopStopped":
     "{provider} 多次重复了一个失败的步骤，因此 OpenBot 停止了该轮次。请重新发送消息，或选择其他模型。",
+  "error.agent.repeatedStepStopped":
+    "{provider} 多次重复了同一个步骤，因此 OpenBot 停止了该轮次。请重新发送消息，或选择其他模型。",
   "error.agent.answerCutOff": "智能体在完成回答之前停止了，因此回答不完整。请重新发送消息。",
   "error.agent.compactionConnectionLost":
     "助手压缩上下文时连接中断，因此任务已停止。请检查网络连接，然后发送消息以继续。",
@@ -148,6 +152,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "备用模型只能在运行该助手的电脑上设置。",
   "error.agent.backupModelsAtLimit":
     "现在没有备用模型可以接手：每个备用模型都已达到使用上限，或刚刚失败。同一账号的模型可能共用一个上限。要现在继续，请添加来自其他服务商或其他账号的备用模型，或等待上限重置。",
+  "error.agent.backupModelsWorkspaceOnly":
+    "现在没有备用模型可以接手：在 Windows 和 Linux 上，此智能体的备用模型不支持“仅工作区”。要现在继续，请在智能体设置中将权限改为“完全访问”，添加来自 Claude 或 ChatGPT 的备用模型，或等待上限重置。",
   "error.agent.taskLimitLocalOnly": "任务并发数只能在运行该助手的电脑上设置。",
   "error.agent.localScriptsOff": "该助手不允许使用本地脚本。",
   "error.agent.localScriptsRateLimited":
@@ -202,4 +208,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "截屏失败，请重试。",
   "error.agent.terminalNoAgent": "此助手的文件夹不在这台电脑上。",
   "error.agent.terminalFailed": "无法启动终端。",
+  "error.agent.retryUnavailable": "现在无法重试此轮。",
+  "error.agent.retryModelUnavailable": "此代理现在无法使用该模型。",
 } as const satisfies PartialTranslation<typeof source>;

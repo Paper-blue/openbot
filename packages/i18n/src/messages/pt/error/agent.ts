@@ -38,6 +38,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Os agentes só podem ser adicionados no computador que os executa.",
   "error.agent.joinedServerUpdate": "Um agente de um servidor ao qual você se conectou não pode ser atualizado daqui.",
   "error.agent.searchQueryRequired": "É necessário informar um termo de busca.",
+  "error.agent.searchTimedOut": "A busca demorou demais. Use palavras mais específicas e tente de novo.",
+  "error.agent.searchBusy": "Há buscas demais em andamento. Tente de novo em instantes.",
   "error.agent.messageTooLong": "A mensagem é muito longa.",
   "error.agent.messageOrAttachmentRequired": "É necessário incluir uma mensagem ou um anexo.",
   "error.agent.promptAnswersTooLong": "As respostas às perguntas são muito longas.",
@@ -120,6 +122,8 @@ export const messages = {
   "error.agent.promptCancelled": "{provider} cancelou esta mensagem antes de ela começar. Envie a mensagem novamente.",
   "error.agent.toolLoopStopped":
     "{provider} repetiu muitas vezes uma etapa que falhou, então o OpenBot parou este turno. Envie a mensagem de novo ou escolha outro modelo.",
+  "error.agent.repeatedStepStopped":
+    "{provider} repetiu muitas vezes a mesma etapa, então o OpenBot parou este turno. Envie a mensagem de novo ou escolha outro modelo.",
   "error.agent.answerCutOff":
     "O agente parou antes de terminar a resposta, então a resposta não está completa. Envie a mensagem de novo.",
   "error.agent.compactionConnectionLost":
@@ -177,6 +181,8 @@ export const messages = {
     "Os modelos de reserva só podem ser definidos no computador que executa o agente.",
   "error.agent.backupModelsAtLimit":
     "Nenhum modelo reserva pode assumir agora: cada um atingiu o limite de uso ou falhou há pouco. Os modelos de uma conta podem dividir um limite. Para continuar agora, adicione um modelo reserva de outro provedor ou de outra conta, ou espere o limite ser renovado.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Nenhum modelo reserva pode assumir: no Windows e no Linux, os modelos reserva deste agente não funcionam com Espaço de trabalho. Mude Permissões para Acesso completo nas configurações do agente, adicione um modelo reserva do Claude ou do ChatGPT, ou espere o limite ser renovado.",
   "error.agent.taskLimitLocalOnly": "O limite de tarefas só pode ser definido no computador que executa o agente.",
   "error.agent.localScriptsOff": "Este agente não permite scripts locais.",
   "error.agent.localScriptsRateLimited":
@@ -228,4 +234,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "A captura de tela falhou. Tente de novo.",
   "error.agent.terminalNoAgent": "A pasta deste agente não está neste computador.",
   "error.agent.terminalFailed": "Não foi possível iniciar o terminal.",
+  "error.agent.retryUnavailable": "Não é possível repetir este turno agora.",
+  "error.agent.retryModelUnavailable": "Este modelo não está disponível para este agente agora.",
 } as const satisfies PartialTranslation<typeof source>;

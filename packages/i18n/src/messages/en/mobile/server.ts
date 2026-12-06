@@ -12,6 +12,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.remoteDesktop.appUpdate": "Update the app to control a computer.",
   "mobile.server.remoteDesktop.streamNotReady": "The computer did not send its screen. Try again.",
   "mobile.server.remoteDesktop.failed": "Could not control the computer.",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "The network blocked the connection to the computer's screen. Connect the phone to the same Wi-Fi as the computer, or try again on another network.",
   "mobile.server.remoteDesktop.paused": "Remote control stopped when you left the app.",
   "mobile.server.remoteDesktop.reconnect": "Reconnect",
   "mobile.server.remoteDesktop.keyboard": "Keyboard",
@@ -578,7 +580,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.signalHomeNoAnswer": "No answer",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San Jose",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapore",
   "mobile.server.settings.voiceModelDescription":
@@ -1339,6 +1342,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.relayHint":
     "OpenBot opens the provider's sign-in page on this phone. If you must copy something back, OpenBot shows the steps first.",
   "mobile.server.providers.connectOnComputer": "Connect this provider in OpenBot on a computer.",
+  "mobile.server.providers.turnOnOnComputer": "Turn this provider on in OpenBot on a computer.",
   "mobile.server.providers.signInTo": "Sign in to {name}",
   "mobile.server.providers.starting": "Starting the sign-in on the server…",
   "mobile.server.providers.openPage": "Open sign-in page",
@@ -1407,6 +1411,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.status.ready": "Installed",
   "mobile.server.providers.status.notInstalled": "Not installed",
   "mobile.server.providers.status.checking": "Checking",
+  "mobile.server.providers.status.off": "Off",
   "mobile.server.providers.accounts": "Accounts",
   "mobile.server.providers.accountsHint":
     "Each agent uses one account. Choose it in the agent's settings. A new account signs in on its page on this phone.",
@@ -1414,6 +1419,7 @@ export const messages = defineMessages("mobile.server", {
     "Each agent uses one account. Choose it in the agent's settings. Add an account in OpenBot on a computer.",
   "mobile.server.providers.addAccount": "Add account",
   "mobile.server.providers.addAccountWithCode": "Add account with code",
+  "mobile.server.providers.addAccountWithKey": "Add account with API key",
   "mobile.server.providers.accountGone": "This account is no longer on this server.",
   "mobile.server.providers.accountFailed": "Could not change this account. Try again.",
   "mobile.server.providers.accountName": "Name",
@@ -1426,6 +1432,12 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.accountChangeKey": "Change key",
   "mobile.server.providers.accountKeyHint":
     "Paste an API key of the {provider} account. The key goes to the server. This phone does not keep it.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Paste an OpenAI API key. The server keeps it for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. This phone does not keep the key.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Paste an Anthropic API key. The server keeps it for this account only. Anthropic bills each request to the key, not to a Claude plan. This phone does not keep the key.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Paste a Gemini API key. The server keeps it for this account only. Google bills each request to the key, not to a Google AI plan. This phone does not keep the key.",
   "mobile.server.providers.accountKeyChecking": "Checking the key…",
   "mobile.server.providers.accountKeyAddFailed": "Could not add the account. Try again.",
   "mobile.server.providers.removeAccount": "Remove account",
@@ -1531,6 +1543,8 @@ export const messages = defineMessages("mobile.server", {
     "Or log in with an OpenAI API key. OpenAI bills each request to the key.",
   "mobile.server.providers.museKeyInUse": "Muse uses this key, not your sign-in. To use your sign-in, remove the key.",
   "mobile.server.providers.sectionUse": "Use",
+  "mobile.server.providers.useProvider": "Use {name}",
+  "mobile.server.providers.turnOnToUse": "Turn {name} on to use it.",
   "mobile.server.providers.unused": "No agent uses it",
   "mobile.server.providers.usedByCount": { one: "1 agent uses it", other: "{count} agents use it" },
   "mobile.server.providers.defaultForNew": "Default for new agents",
@@ -1864,6 +1878,9 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.update.autoInstallTitle": "Install updates automatically",
   "mobile.server.update.autoInstallDescription":
     "{name} restarts into a downloaded update when its agents are idle. Members are disconnected for a short time and connect again automatically.",
+  "mobile.server.update.earlyAccessTitle": "Early access",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} receives each release while it rolls out, before most servers get it.",
   "mobile.server.update.waitingFor": "Waiting for {reasons}.",
   "mobile.server.update.disabledTitle": "Remote updates are off",
   "mobile.server.update.disabledDescription":
