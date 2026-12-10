@@ -9,6 +9,7 @@ import { uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-channel-create-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-channel-create-"));
@@ -167,6 +168,7 @@ const report: {
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   resolveUploadTarget: unused,
@@ -202,8 +204,7 @@ function toolLogs(): ToolLog[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -731,7 +732,7 @@ try {
     tool: "create_channel",
     arguments: { name: "retry", memberAgentIds: [lead.id, writer.id], icon: { name: "star", hue: 55 } },
   };
-  const dependencies = { channels: channels(), listAgents: () => agents.listAgents() };
+  const dependencies = { channels: channels(), listAgents: () => agents.listAgents(), decodeAvatar: null };
   const first = await runCauseEffect(handleChannelAgentTool(params, lead.id, dependencies));
   const count = channelCount();
   await runCauseEffect(agents.setAgentHidden({ agentId: writer.id, hidden: true }));

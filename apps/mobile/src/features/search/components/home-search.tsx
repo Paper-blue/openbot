@@ -12,6 +12,7 @@ import Check from "lucide-react-native/icons/check";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import CircleX from "lucide-react-native/icons/circle-x";
 import EyeOff from "lucide-react-native/icons/eye-off";
+import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
 import ListChecks from "lucide-react-native/icons/list-checks";
 import ListRestart from "lucide-react-native/icons/list-restart";
 import Plus from "lucide-react-native/icons/plus";
@@ -19,7 +20,17 @@ import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import UsersRound from "lucide-react-native/icons/users-round";
-import { type PropsWithChildren, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  type PropsWithChildren,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   BackHandler,
@@ -72,9 +83,10 @@ import { fieldDirectionStyle } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
 
-function openSearchedChat(pane: ReturnType<typeof useChatListPane>, agentId: string): void {
-  const open = () => router.push({ pathname: "/chat/[agentId]", params: { agentId } });
-  if (pane) openChatFromPane(pane, agentId, open);
+function openSearchedChat(pane: ReturnType<typeof useChatListPane>, agent: MobileAgent): void {
+  const open = () =>
+    router.push({ pathname: "/chat/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } });
+  if (pane) openChatFromPane(pane, agent.id, open);
   else open();
 }
 
@@ -147,7 +159,7 @@ export interface HomeSearch {
   closing: SharedValue<number>;
   canUseTasks: boolean;
   target: MobileAgent | null;
-  chooseTarget: (agent: MobileAgent, text?: string) => void;
+  chooseTarget: (agent: MobileAgent, text?: SetStateAction<string>) => void;
   clearTarget: () => void;
   fillTask: (text: string) => void;
   targetMatches: MobileAgent[] | null;
@@ -230,7 +242,7 @@ export function useHomeSearch(): HomeSearch {
       }),
     );
   }, [progress, closing, setOpeningBlocked, finishClose]);
-  const chooseTarget = useCallback((agent: MobileAgent, text?: string) => {
+  const chooseTarget = useCallback((agent: MobileAgent, text?: SetStateAction<string>) => {
     void haptics.selection();
     setTarget(agent);
     setQuery(text ?? draft.current);
@@ -427,11 +439,16 @@ export function HomeSearchResults({ search, barHeight }: { search: HomeSearch; b
   );
 }
 
+function trimmedQuery(query: string) {
+  return query.trim();
+}
+
 function HomeSearchBody({ search }: { search: HomeSearch }) {
   const { t } = useText();
   const motion = useTransitionMode("searchTransitions");
   const text = search.query.trim();
-  const { target, targetMatches } = search;
+  const { target, targetMatches, chooseTarget } = search;
+  const chooseWithText = useCallback((agent: MobileAgent) => chooseTarget(agent, trimmedQuery), [chooseTarget]);
   const agents = useMobileWorkspaceSelector((current) => current.activeAgents);
   const idle = <HomeSearchIdle onLeave={search.leave} canUseTasks={search.canUseTasks} />;
   return (
@@ -460,7 +477,7 @@ function HomeSearchBody({ search }: { search: HomeSearch }) {
                 contentContainerClassName="gap-3.5 px-5 pt-1 pb-1.5"
               >
                 {agents.map((agent) => (
-                  <AgentChip key={agent.id} agent={agent} onPress={() => search.chooseTarget(agent, text)} />
+                  <AgentChip key={agent.id} agent={agent} onPress={chooseWithText} />
                 ))}
               </ScrollView>
             </>
@@ -639,7 +656,7 @@ export function HomeSearchBar({ search }: { search: HomeSearch }) {
                     transitionTimingFunction: CSS_EASE_SMOOTH,
                   }}
                 >
-                  <ChevronDown color={String(foreground)} size={22} strokeWidth={2.2} />
+                  <ChevronDown color={String(foreground)} size={22} />
                 </Animated.View>
               </Pressable>
             </GlassCapsule>
@@ -678,7 +695,7 @@ export function HomeSearchBar({ search }: { search: HomeSearch }) {
                   <TargetChip agent={target} onPress={search.clearTarget} />
                 </Animated.View>
               ) : (
-                <Search color={String(muted)} size={18} strokeWidth={2} />
+                <Search color={String(muted)} size={18} />
               )}
               <TextInput
                 ref={search.input}
@@ -720,7 +737,7 @@ export function HomeSearchBar({ search }: { search: HomeSearch }) {
                       search.setQuery("");
                     }}
                   >
-                    <CircleX color={String(background)} fill={String(muted)} size={20} strokeWidth={2} />
+                    <CircleX color={String(background)} fill={String(muted)} size={20} />
                   </Pressable>
                 </Animated.View>
               ) : null}
@@ -743,7 +760,7 @@ export function HomeSearchBar({ search }: { search: HomeSearch }) {
                   {search.sending ? (
                     <Spinner size="sm" color={String(background)} />
                   ) : (
-                    <ArrowUp color={String(background)} size={18} strokeWidth={2.2} />
+                    <ArrowUp color={String(background)} size={18} />
                   )}
                 </Pressable>
               ) : null}
@@ -823,7 +840,7 @@ function TaskResultContent({
         {label}
       </Typography.Paragraph>
       {ok ? (
-        <Check color={color} size={18} strokeWidth={2.4} />
+        <Check color={color} size={18} />
       ) : (
         <Typography.Paragraph className="font-medium" style={[typeScale.caption, { color, opacity: 0.8 }]}>
           {t("mobile.search.thread.tryAgain")}
@@ -882,6 +899,7 @@ function HomeSearchIdle({ onLeave, canUseTasks }: { onLeave: () => void; canUseT
   );
   const agents = useMobileWorkspaceSelector((current) => current.activeAgents);
   const hasHiddenChats = useMobileWorkspaceSelector((current) => current.hiddenAgents.length > 0);
+  const canUseDashboard = useMobileWorkspaceSelector((current) => current.canUseDashboard(current.activeServer.id));
   const shortcuts = useMemo<Shortcut[]>(
     () => [
       ...(hasServer && canUseTasks
@@ -891,6 +909,16 @@ function HomeSearchIdle({ onLeave, canUseTasks }: { onLeave: () => void; canUseT
               label: t("mobile.app.route.threads"),
               icon: ListChecks,
               href: { pathname: "/server-tasks", params: { serverId } } as const,
+            },
+          ]
+        : []),
+      ...(hasServer && canUseDashboard
+        ? [
+            {
+              id: "dashboard",
+              label: t("mobile.app.route.dashboard"),
+              icon: LayoutDashboard,
+              href: { pathname: "/server-dashboard", params: { serverId } } as const,
             },
           ]
         : []),
@@ -928,12 +956,15 @@ function HomeSearchIdle({ onLeave, canUseTasks }: { onLeave: () => void; canUseT
         : []),
       { id: "settings", label: t("mobile.app.route.settings"), icon: Settings, href: "/settings" as const },
     ],
-    [t, hasServer, hasHiddenChats, serverId, canUseTasks],
+    [t, hasServer, hasHiddenChats, serverId, canUseTasks, canUseDashboard],
   );
-  const openChat = (agent: MobileAgent) => {
-    onLeave();
-    openSearchedChat(pane, agent.id);
-  };
+  const openChat = useCallback(
+    (agent: MobileAgent) => {
+      onLeave();
+      openSearchedChat(pane, agent);
+    },
+    [onLeave, pane],
+  );
   return (
     <View className="pb-2">
       {canUseTasks ? <SearchTasks onLeave={onLeave} /> : null}
@@ -960,7 +991,7 @@ function HomeSearchIdle({ onLeave, canUseTasks }: { onLeave: () => void; canUseT
             contentContainerClassName="gap-3.5 px-5 pt-1 pb-1.5"
           >
             {agents.map((agent) => (
-              <AgentChip key={agent.id} agent={agent} onPress={() => openChat(agent)} />
+              <AgentChip key={agent.id} agent={agent} onPress={openChat} />
             ))}
           </ScrollView>
         </>
@@ -978,7 +1009,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
   const muted = String(useThemeColor("muted"));
   const color = avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor);
   const { tasks } = useServerTasks(agent.serverId, { agentId: agent.id });
-  const sorted = [...tasks].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const sorted = newestFirst(tasks);
   const ideas = [...new Set(sorted.filter((task) => !isAgentTaskOpen(task)).map((task) => task.title.trim()))]
     .filter(Boolean)
     .slice(0, IDEA_LIMIT);
@@ -986,7 +1017,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
   const [before = "", after = ""] = t("mobile.search.thread.newFor", { name: NAME_MARK }).split(NAME_MARK);
   const message = () => {
     search.leave();
-    openSearchedChat(pane, agent.id);
+    openSearchedChat(pane, agent);
   };
   return (
     <View className="pb-2">
@@ -1016,7 +1047,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
         </View>
         <View className="flex-row items-start gap-2">
           <View className="pt-0.5">
-            <ListChecks color={muted} size={16} strokeWidth={1.8} />
+            <ListChecks color={muted} size={16} />
           </View>
           <Typography.Paragraph className="min-w-0 flex-1 text-muted" style={typeScale.caption}>
             {t("mobile.search.thread.how", { name: agent.name })}{" "}
@@ -1043,7 +1074,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
               style={({ pressed }) => ({ opacity: pressed ? 0.58 : 1 })}
               onPress={() => search.fillTask(idea)}
             >
-              <ListRestart color={muted} size={18} strokeWidth={1.8} />
+              <ListRestart color={muted} size={18} />
               <Typography.Paragraph className="min-w-0 flex-1" numberOfLines={1} style={typeScale.body}>
                 {idea}
               </Typography.Paragraph>
@@ -1078,17 +1109,23 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
 
 const SEARCH_TASK_LIMIT = 5;
 
+function newestFirst<Task extends { updatedAt: string }>(tasks: readonly Task[]): Task[] {
+  return tasks
+    .map((task) => ({ task, updated: Date.parse(task.updatedAt) }))
+    .sort((a, b) => b.updated - a.updated)
+    .map(({ task }) => task);
+}
+
 function SearchTasks({ query, onLeave }: { query?: string; onLeave: () => void }) {
   const { t } = useText();
   const serverId = useMobileWorkspaceSelector((current) => current.activeServer.id);
   const { agents, tasks } = useServerTasks(serverId);
   const needle = query?.toLocaleLowerCase();
-  const shown = tasks
-    .filter((task) =>
+  const shown = newestFirst(
+    tasks.filter((task) =>
       needle ? task.title.toLocaleLowerCase().includes(needle) : isAgentTaskOpen(task) && taskNeedsYou(task),
-    )
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-    .slice(0, SEARCH_TASK_LIMIT);
+    ),
+  ).slice(0, SEARCH_TASK_LIMIT);
   if (shown.length === 0) return null;
   return (
     <View>
@@ -1128,7 +1165,7 @@ function ShortcutChip({ shortcut, onPress }: { shortcut: Shortcut; onPress: () =
           className="h-9 flex-row items-center gap-1.5 rounded-full bg-control px-3.5"
           style={[{ transform: [{ scale: pressed ? 0.97 : 1 }] }, PRESS_SCALE]}
         >
-          <Icon color={secondary} size={16} strokeWidth={1.9} />
+          <Icon color={secondary} size={16} />
           <Typography.Paragraph className="font-medium" style={typeScale.preview}>
             {shortcut.label}
           </Typography.Paragraph>
@@ -1138,14 +1175,20 @@ function ShortcutChip({ shortcut, onPress }: { shortcut: Shortcut; onPress: () =
   );
 }
 
-function AgentChip({ agent, onPress }: { agent: MobileAgent; onPress: () => void }) {
+const AgentChip = memo(function AgentChip({
+  agent,
+  onPress,
+}: {
+  agent: MobileAgent;
+  onPress: (agent: MobileAgent) => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={agent.name}
       onPress={() => {
         void haptics.impact("soft");
-        onPress();
+        onPress(agent);
       }}
     >
       {({ pressed }) => (
@@ -1174,4 +1217,4 @@ function AgentChip({ agent, onPress }: { agent: MobileAgent; onPress: () => void
       )}
     </Pressable>
   );
-}
+});

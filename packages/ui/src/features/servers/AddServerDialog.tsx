@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Confetti,
   Dialog,
+  Download,
   DropdownMenu,
   ErrorReference,
   Heading,
@@ -91,6 +92,7 @@ interface AddServerDialogProps {
   onJoinWithInvite?: (() => void) | undefined;
   onCreateLocal?: (() => void) | undefined;
   onInstallServer?: (() => void) | undefined;
+  onDownloadApp?: (() => void) | undefined;
   onCreate: (input: CreateHostedServerInput) => Promise<CreatedHostedServer>;
   onRetry: () => void;
   onOpenServer: () => void;
@@ -160,10 +162,10 @@ export function AddServerDialog(props: AddServerDialogProps) {
   const [opened, setOpened] = createSignal(false);
   const [closing, setClosing] = createSignal(false);
   const [work, setWork] = createSignal(Boolean(order?.license && untrack(() => props.licenseOffer)));
-  const minPeople = () =>
-    Math.min(LICENSE_MAX_USERS, licenseOrderFor(Math.max(1, props.licenseOffer?.used ?? 1)).users);
+  const maxPeople = () => Math.min(LICENSE_MAX_USERS, Math.max(1, ...props.plans.map((plan) => plan.memberLimit)));
+  const minPeople = () => Math.min(maxPeople(), licenseOrderFor(Math.max(1, props.licenseOffer?.used ?? 1)).users);
   const [people, setPeople] = createSignal(
-    Math.min(LICENSE_MAX_USERS, Math.max(order?.license?.users ?? LICENSE_INCLUDED_USERS, untrack(minPeople))),
+    Math.min(untrack(maxPeople), Math.max(order?.license?.users ?? LICENSE_INCLUDED_USERS, untrack(minPeople))),
   );
   const planPeople = () => (props.licenseOffer ? (work() ? people() : 0) : undefined);
   const longestPrice = () =>
@@ -325,12 +327,16 @@ export function AddServerDialog(props: AddServerDialogProps) {
             </IconButton>
 
             <Show
-              when={step() === "pricing" && (props.onJoinWithInvite || props.onCreateLocal || props.onInstallServer)}
+              when={
+                step() === "pricing" &&
+                (props.onJoinWithInvite || props.onCreateLocal || props.onInstallServer || props.onDownloadApp)
+              }
             >
               <AddServerOtherOptions
                 disabled={creating()}
                 onCreateLocal={props.onCreateLocal}
                 onInstallServer={props.onInstallServer}
+                onDownloadApp={props.onDownloadApp}
                 onJoinWithInvite={props.onJoinWithInvite}
               />
             </Show>
@@ -417,6 +423,7 @@ export function AddServerDialog(props: AddServerDialogProps) {
                         <HostedLicensePeople
                           value={people()}
                           min={minPeople()}
+                          max={maxPeople()}
                           used={props.licenseOffer?.used ?? 0}
                           disabled={!work() || creating() || props.serverLimit != null}
                           onChange={setPeople}
@@ -595,6 +602,7 @@ export function AddServerOtherOptions(props: {
   disabled: boolean;
   onCreateLocal: (() => void) | undefined;
   onInstallServer: (() => void) | undefined;
+  onDownloadApp?: (() => void) | undefined;
   onJoinWithInvite: (() => void) | undefined;
 }) {
   const { t } = useText();
@@ -620,6 +628,14 @@ export function AddServerOtherOptions(props: {
                 <DropdownMenu.Item onSelectAfterClose={() => onInstallServer()()}>
                   <Server aria-hidden="true" />
                   {t("server.install.title")}
+                </DropdownMenu.Item>
+              )}
+            </Show>
+            <Show when={props.onDownloadApp}>
+              {(onDownloadApp) => (
+                <DropdownMenu.Item onSelect={() => onDownloadApp()()}>
+                  <Download aria-hidden="true" />
+                  {t("webClient.notice.download")}
                 </DropdownMenu.Item>
               )}
             </Show>

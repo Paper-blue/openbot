@@ -1,15 +1,43 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
-import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import {
+  isNarrationItemId,
+  isProgressBubbleItemId,
+  type NarrationItem,
+  showsNarration,
+} from "@openbot/contracts/conversation-narration";
 import type { AgentMessage } from "@openbot/ui/data";
 import { formatMessageTime } from "../../app-message-projection";
+import { liftedVisualIds, type TurnAnswer, turnAnswers } from "./turn-steps";
 
-export function narrationRows(thinking: AgentMessage, provider: AgentProviderRef | undefined): AgentMessage[] {
+export type NarrationItemFilter = (
+  item: NarrationItem,
+  provider: AgentProviderRef | undefined,
+  lifted: ReadonlySet<string>,
+) => boolean;
+
+const progressNote: NarrationItemFilter = (item, provider) => isProgressBubbleItemId(item.id, provider);
+
+export const visualUpdate: NarrationItemFilter = (item, _provider, lifted) => lifted.has(item.id);
+
+export const progressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted) =>
+  progressNote(item, provider, lifted) || visualUpdate(item, provider, lifted);
+
+export function narrationRows(
+  thinking: AgentMessage,
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter = progressNote,
+  answers?: ReadonlyMap<string, TurnAnswer>,
+): AgentMessage[] {
   const items = thinking.items ?? [];
   const rows: AgentMessage[] = [];
-  const shown = new Set<string>();
+  const answer = thinking.turnId === undefined ? undefined : answers?.get(thinking.turnId);
+  const shown = new Set<string>(answer?.texts);
+  const lifted = answers === undefined ? new Set<string>() : liftedVisualIds(thinking, answer);
   for (const [index, body] of items.entries()) {
     const id = thinking.itemIds?.[index];
-    if (!id || !isNarrationItemId(id, provider) || !showsNarration(body, shown)) continue;
+    if (!id) continue;
+    const item = { id, text: body, streaming: thinking.itemStreaming?.[index] === true };
+    if (!shownItem(item, provider, lifted) || !showsNarration(body, shown)) continue;
     const createdAt = thinking.itemCreatedAt?.[index];
     rows.push({
       id,
@@ -26,6 +54,41 @@ export function narrationRows(thinking: AgentMessage, provider: AgentProviderRef
     });
   }
   return rows;
+}
+
+export function questionContextRows(thinking: AgentMessage, provider: AgentProviderRef | undefined): AgentMessage[] {
+  return narrationRows(thinking, provider, (item, itemProvider) => isNarrationItemId(item.id, itemProvider));
+}
+
+function threadRows(
+  messages: readonly AgentMessage[],
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter,
+): AgentMessage[] {
+  const turns: AgentMessage[][] = [];
+  const answers = turnAnswers(messages);
+  const listed = messages.flatMap((message) => {
+    if (message.kind !== "thinking") return [message];
+    const rows = [...narrationRows(message, provider, shownItem, answers), message];
+    turns.push(rows);
+    return rows;
+  });
+  return placeUpdatesAfterSteers(listed, turns);
+}
+
+export function naturalThreadRows(
+  messages: readonly AgentMessage[],
+  provider: AgentProviderRef | undefined,
+  held: (message: AgentMessage) => boolean,
+): AgentMessage[] {
+  return threadRows(messages, provider, progressOrVisualUpdate).filter((message) => !held(message));
+}
+
+export function classicThreadRows(
+  messages: readonly AgentMessage[],
+  provider: AgentProviderRef | undefined,
+): AgentMessage[] {
+  return threadRows(messages, provider, visualUpdate);
 }
 
 export function placeTurnRowsByTime(rows: readonly AgentMessage[], turns: readonly AgentMessage[][]): AgentMessage[] {
@@ -86,21 +149,29 @@ export function placeUpdatesAfterSteers(rows: AgentMessage[], turns: readonly Ag
 function turnSteerTimes(rows: readonly AgentMessage[]): Map<string, string> {
   const firstTimes = new Map<string, string>();
   const inputs = new Map<string, AgentMessage[]>();
+  const questions = new Map<string, string>();
   for (const row of rows) {
     if (!row.turnId || !row.createdAt) continue;
     const first = firstTimes.get(row.turnId);
     if (first === undefined || row.createdAt < first) firstTimes.set(row.turnId, row.createdAt);
+    const asked = questions.get(row.turnId);
+    if (row.questionPrompt && (asked === undefined || row.createdAt < asked)) questions.set(row.turnId, row.createdAt);
     if (row.author !== "you" && row.exchange?.direction !== "incoming") continue;
     inputs.set(row.turnId, [...(inputs.get(row.turnId) ?? []), row]);
   }
-  const steerTimes = new Map<string, string>();
+  const steerTimes = new Map(questions);
   for (const [turnId, turnInputs] of inputs) {
     const second = turnInputs.map((row) => row.createdAt ?? "").sort()[1];
     const first = firstTimes.get(turnId) ?? "";
     const steers = turnInputs.flatMap((row) =>
       row.steered && row.createdAt && row.createdAt > first ? [row.createdAt] : [],
     );
-    const steerAt = [...(second === undefined ? [] : [second]), ...steers].sort()[0];
+    const asked = questions.get(turnId);
+    const steerAt = [
+      ...(second === undefined ? [] : [second]),
+      ...steers,
+      ...(asked === undefined ? [] : [asked]),
+    ].sort()[0];
     if (steerAt !== undefined) steerTimes.set(turnId, steerAt);
   }
   return steerTimes;

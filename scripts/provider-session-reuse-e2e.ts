@@ -21,6 +21,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-session-reuse-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-session-reuse-"));
@@ -328,6 +329,7 @@ const report: { cases: CaseReport[]; passed: boolean } = { cases: [], passed: fa
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   userControlTabFor: () => null,
@@ -358,8 +360,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function entries<T>(path: string): T[] {
   try {
-    return readFileSync(path, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(path, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {
@@ -553,8 +554,8 @@ try {
       );
       const firstSpawn = await waitFor("the first Claude start", () => entries<{ sessionId: string }>(claudeSpawns)[0]);
       const firstSession = firstSpawn.sessionId;
-      await runCauseEffect(agents.refreshAllAgentRuntimes());
-      await runCauseEffect(agents.refreshAllAgentRuntimes());
+      await runCauseEffect(agents.refreshAllAgentRuntimes("now"));
+      await runCauseEffect(agents.refreshAllAgentRuntimes("now"));
       const messagesBefore = entries(claudeMessages).length;
       await sendTurn(profile, agent.id, "second-turn");
       const spawns = entries<{ resume: string | null; sessionId: string }>(claudeSpawns);
@@ -703,7 +704,7 @@ try {
   await runGroupCase(
     "claude-release-ends-process-group",
     "claude",
-    (profile) => runCauseEffect(profile.agents.refreshAllAgentRuntimes()),
+    (profile) => runCauseEffect(profile.agents.refreshAllAgentRuntimes("now")),
     { model: CLAUDE_MODEL, clientFactory: (_provider, cli) => new ClaudeStandIn(cli) },
   );
   const stopService = (profile: Profile) => runCauseEffect(profile.agents.stop());

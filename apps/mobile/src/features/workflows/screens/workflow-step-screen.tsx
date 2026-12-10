@@ -14,6 +14,7 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
+import { AssetFields } from "@/features/workflows/components/workflow-asset-fields";
 import {
   SlackOutputFields,
   TelegramOutputFields,
@@ -21,6 +22,7 @@ import {
 } from "@/features/workflows/components/workflow-chat-fields";
 import { DiscordOutputFields } from "@/features/workflows/components/workflow-discord-fields";
 import { GitHubOutputFields } from "@/features/workflows/components/workflow-github-fields";
+import { MediaFields } from "@/features/workflows/components/workflow-media-fields";
 import { confirmRemove } from "@/features/workflows/model/use-workflow-step-menu";
 import { useWorkflowGitHubSupported } from "@/features/workflows/model/use-workflows";
 import {
@@ -34,7 +36,7 @@ import { GITHUB_OUTPUT_DEFAULTS } from "@/features/workflows/model/workflow-gith
 import { fieldText } from "@/features/workflows/model/workflow-node-fields";
 import { canMove, outlineListOf } from "@/features/workflows/model/workflow-outline";
 import { draftProblems } from "@/features/workflows/model/workflow-problems";
-import { kindLabel } from "@/features/workflows/model/workflow-steps";
+import { addKeyLabel, kindLabel } from "@/features/workflows/model/workflow-steps";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
@@ -42,6 +44,7 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -110,7 +113,7 @@ function AgentChoice({ node, agents }: { node: WorkflowNode; agents: readonly Mo
               animateIdle={false}
             />
           }
-          trailing={agent.id === selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+          trailing={agent.id === selected ? <Check size={18} color={accent} /> : null}
           onPress={() => {
             void haptics.selection();
             setFields(node.id, { agentId: agent.id });
@@ -142,10 +145,7 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
   const efforts = current && current.reasoningEffortConfigurable !== false ? current.supportedReasoningEfforts : [];
   const effort = fieldText(node, "effort") || current?.defaultReasoningEffort || "";
   return (
-    <SettingsSection
-      title={t("mobile.workflow.step.model")}
-      footer={models.isError ? t("mobile.workflow.step.modelsFailed") : undefined}
-    >
+    <SettingsSection title={t("mobile.workflow.step.model")}>
       <SettingsRow
         trailing={
           <SettingsPicker<string>
@@ -188,6 +188,15 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
           <Typography.Paragraph>{t("mobile.workflow.step.effort")}</Typography.Paragraph>
         </SettingsRow>
       ) : null}
+      {models.isError ? (
+        <SettingsRow disclosure={false}>
+          <RetryLine
+            message={t("mobile.workflow.step.modelsFailed")}
+            retrying={models.isFetching}
+            onRetry={() => void models.refetch()}
+          />
+        </SettingsRow>
+      ) : null}
     </SettingsSection>
   );
 }
@@ -221,7 +230,7 @@ function OutputChoice({ node, draft }: { node: WorkflowNode; draft: WorkflowDraf
   const notify = shown === null && target !== "github" && target !== "telegram" && target !== "slack";
   const telegramOffered = chats.editable && telegramChats(chats.options ?? []).length > 0;
   const slackOffered = chats.editable && slackWorkspaces(chats.options ?? []).length > 0;
-  const check = (on: boolean) => (on ? <Check size={18} color={accent} strokeWidth={2} /> : null);
+  const check = (on: boolean) => (on ? <Check size={18} color={accent} /> : null);
   const choose = (next: "notify" | keyof typeof TARGET_DEFAULTS) => {
     if (next === target || (next === "notify" && notify)) return;
     void haptics.selection();
@@ -311,7 +320,14 @@ export function WorkflowStepScreen() {
 
   return (
     <SettingsContent>
-      <Stack.Screen options={{ title: kindLabel(node.kind, t) }} />
+      <Stack.Screen
+        options={{
+          title:
+            node.kind === "image" && fieldText(node, "media") === "video"
+              ? addKeyLabel("video", t)
+              : kindLabel(node.kind, t),
+        }}
+      />
       {problem ? (
         <Typography.Paragraph className="px-4 font-medium text-danger-text" style={typeScale.caption}>
           {problem}
@@ -376,6 +392,8 @@ export function WorkflowStepScreen() {
           placeholder={t("mobile.workflow.step.textPlaceholder")}
         />
       ) : null}
+      {node.kind === "image" ? <MediaFields node={node} draft={draft} /> : null}
+      {node.kind === "asset" ? <AssetFields node={node} draft={draft} /> : null}
       {node.kind === "output" ? (
         <>
           <OutputChoice node={node} draft={draft} />
@@ -387,12 +405,12 @@ export function WorkflowStepScreen() {
       ) : null}
       {outline && (list || node.kind === "condition") ? (
         <SettingsSection>
-          {list && canMove(outline, node.id, -1) ? (
+          {list && canMove(draft.graph, outline, node.id, -1) ? (
             <SettingsRow disclosure={false} onPress={() => move(node.id, -1)}>
               <Typography.Paragraph>{t("mobile.workflow.editor.moveUp")}</Typography.Paragraph>
             </SettingsRow>
           ) : null}
-          {list && canMove(outline, node.id, 1) ? (
+          {list && canMove(draft.graph, outline, node.id, 1) ? (
             <SettingsRow disclosure={false} onPress={() => move(node.id, 1)}>
               <Typography.Paragraph>{t("mobile.workflow.editor.moveDown")}</Typography.Paragraph>
             </SettingsRow>

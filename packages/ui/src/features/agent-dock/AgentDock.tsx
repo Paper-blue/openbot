@@ -1,4 +1,6 @@
-import type { ChannelIcon, ChannelMember } from "@openbot/contracts/ipc";
+import { attachmentReferenceIds, serializeAttachmentReference } from "@openbot/contracts/attachment-references";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import type { ChannelIcon, ChannelMember, DraftAttachment } from "@openbot/contracts/ipc";
 import {
   AppWindow,
   ContextMenu,
@@ -24,7 +26,7 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { AmbientMotion } from "../../ambient-motion";
+import { AmbientMotion, useAmbientMotion } from "../../ambient-motion";
 import type { AvatarMood } from "../../bloub-avatar";
 import { createMenuSearch } from "../../components/createMenuSearch";
 import { createScrollFades } from "../../components/createScrollFades";
@@ -46,6 +48,12 @@ import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
+import {
+  type ComposerPasteResult,
+  type ComposerSelection,
+  insertAtSelection,
+  insertPastedText,
+} from "../conversation/ComposerEditor";
 import type { VoicePhase } from "../conversation/VoiceRecordingMorph";
 import { SidebarAgentIndicator, SidebarPinnedAvatar } from "../sidebar/SidebarAgentIndicator";
 import type { SidebarAgentState } from "../sidebar/sidebar-types";
@@ -57,7 +65,7 @@ import {
   type AgentDockPendingMessage,
   pendingMessageDelivered,
 } from "./AgentDockChat";
-import { AgentDockShelf, type AgentDockShelfResult } from "./AgentDockShelf";
+import { AgentDockShelf, type AgentDockShelfItem, type AgentDockShelfResult } from "./AgentDockShelf";
 import {
   addCenterY,
   DOCK_LEFT,
@@ -94,6 +102,7 @@ import {
 
 export type { AgentDockChatAnswers, AgentDockChatModel } from "./AgentDockChat";
 export type { AgentDockShelfResult } from "./AgentDockShelf";
+export type { AgentDockThreadChoices } from "./AgentDockThreadMenu";
 
 export interface AgentDockSeatRef {
   kind: "agent" | "channel";
@@ -147,6 +156,12 @@ function seatName(seat: AgentDockSeat): string {
 
 export type AgentDockSendResult = { messageId: string } | { error: string };
 
+export interface AgentDockFiles {
+  accepts: (seat: AgentDockSeatRef) => boolean;
+  import: (files: readonly File[], attached: number) => Promise<DraftAttachment[]>;
+  discard: (attachments: readonly DraftAttachment[]) => void;
+}
+
 export interface AgentDockVoiceTarget {
   seatKey: string;
   draft: () => string;
@@ -186,9 +201,12 @@ export interface AgentDockProps {
   onOpenChange?: ((seat: AgentDockSeatRef | null) => void) | undefined;
   onAdd: (seat: AgentDockSeatRef) => void;
   onRemove: (seat: AgentDockSeatRef) => void;
-  onSend: (seat: AgentDockSeatRef, text: string) => Promise<AgentDockSendResult>;
+  onSend: (seat: AgentDockSeatRef, text: string, attachmentDraftIds: string[]) => Promise<AgentDockSendResult>;
+  files?: AgentDockFiles | undefined;
   onOpenInMain: (seat: AgentDockSeatRef) => void;
   onOpenWindow?: ((agentId: string) => void) | undefined;
+  onOpenThread?: ((seat: AgentDockSeatRef, id: string) => void) | undefined;
+  onNewThread?: ((seat: AgentDockSeatRef) => void) | undefined;
   agents: ComposerAgent[];
   onSelectAgent?: ((agentId: string) => void) | undefined;
   onOpenLink?: ((url: string) => void) | undefined;
@@ -212,6 +230,7 @@ interface DockState {
   open: string | null;
   shown: string | null;
   drafts: Record<string, string>;
+  attachments: Record<string, DraftAttachment[]>;
   pending: Record<string, AgentDockPendingMessage[]>;
   errors: Record<string, string | null>;
   sending: Record<string, boolean>;
@@ -221,8 +240,59 @@ interface DockState {
 
 let pendingKey = 0;
 
+interface ShelfCard extends AgentDockShelfItem {
+  height: number;
+  y: Spring;
+  placed: boolean;
+}
+
+interface ShelfBlock {
+  top: number;
+  height: number;
+  members: { index: number; offset: number }[];
+}
+
+function spreadShelf(wants: readonly number[], heights: readonly number[]): number[] {
+  const want = (index: number) => wants[index] ?? 0;
+  const height = (index: number) => heights[index] ?? 0;
+  const settle = (block: ShelfBlock) => {
+    const sum = block.members.reduce(
+      (total, member) => total + want(member.index) - height(member.index) / 2 - member.offset,
+      0,
+    );
+    block.top = Math.min(Math.max(0, sum / block.members.length), PANEL_HEIGHT - block.height);
+    return block;
+  };
+  const blocks: ShelfBlock[] = [];
+  const order = wants.map((_, index) => index).sort((a, b) => want(a) - want(b) || a - b);
+  for (const index of order) {
+    let block = settle({ top: 0, height: height(index), members: [{ index, offset: 0 }] });
+    let previous = blocks.at(-1);
+    while (previous && previous.top + previous.height + SHELF_ITEM_GAP > block.top) {
+      blocks.pop();
+      const shift = previous.height + SHELF_ITEM_GAP;
+      block = settle({
+        top: 0,
+        height: shift + block.height,
+        members: [
+          ...previous.members,
+          ...block.members.map((member) => ({ ...member, offset: member.offset + shift })),
+        ],
+      });
+      previous = blocks.at(-1);
+    }
+    blocks.push(block);
+  }
+  const centers = wants.map(() => 0);
+  for (const block of blocks) {
+    for (const member of block.members) centers[member.index] = block.top + member.offset + height(member.index) / 2;
+  }
+  return centers;
+}
+
 const SEAT_LAG = 0.3;
 const SHELF_GAP = 12;
+const SHELF_ITEM_GAP = 8;
 const SEAT_FADE = 24;
 const ADD_SEARCH_MIN = 9;
 const ADD_MORPH_MS = 200;
@@ -232,7 +302,7 @@ const SEAT_DRAG_START = 4;
 const SEAT_DRAG_SCROLL = 0.25;
 
 export function AgentDock(props: AgentDockProps) {
-  const { t } = useText();
+  const { t, errorMessage } = useText();
   const filterId = `agent-dock-goo-${createUniqueId()}`;
   const initialSeats = untrack(() => props.seats.map((seat) => agentDockSeatKey(seatRef(seat))));
   const [state, setState] = createStore<DockState>({
@@ -240,6 +310,7 @@ export function AgentDock(props: AgentDockProps) {
     open: null,
     shown: null,
     drafts: {},
+    attachments: {},
     pending: {},
     errors: {},
     sending: {},
@@ -252,6 +323,10 @@ export function AgentDock(props: AgentDockProps) {
     return next;
   });
   const seatFor = (id: string) => seatProps().get(id);
+  const firstTemporaryAfterSaved = createMemo(() => {
+    const index = state.seats.findIndex((id) => seatFor(id)?.temporary === true);
+    return index > 0 ? state.seats[index] : undefined;
+  });
   const seatAgent = (agentId: string) => {
     const seat = seatFor(agentDockSeatKey({ kind: "agent", id: agentId }));
     return seat?.kind === "agent" ? seat.agent : undefined;
@@ -272,6 +347,10 @@ export function AgentDock(props: AgentDockProps) {
   let handleArc!: SVGPathElement;
   let handleHit!: SVGPathElement;
   let shelf: HTMLUListElement | undefined;
+  let shelfShown = false;
+  let shelfCards: ShelfCard[] = [];
+  let shelfSeats: readonly string[] = initialSeats;
+  let shelfResize: ResizeObserver | undefined;
   let seatScroll!: HTMLDivElement;
   let seatList!: HTMLDivElement;
   const seatElements = new Map<string, HTMLElement>();
@@ -302,7 +381,8 @@ export function AgentDock(props: AgentDockProps) {
   const tuck = motion.spring(untrack(() => props.tucked) ? TUCK_DISTANCE : 0, TUCK);
   const [dragging, setDragging] = createSignal(false);
   const [pointerOn, setPointerOn] = createSignal(false);
-  const ambientMotion = () => pointerOn() || dragging() || state.open !== null;
+  const windowMotion = useAmbientMotion();
+  const ambientMotion = () => windowMotion() && (pointerOn() || dragging() || state.open !== null);
   const seatMotion = new Map<string, { y: Spring; scale: Spring }>();
 
   function seatSprings(id: string, y = PANEL_HEIGHT / 2) {
@@ -333,6 +413,80 @@ export function AgentDock(props: AgentDockProps) {
     return Math.min(last, Math.max(first, seatCenterY(seats.indexOf(id), count) - scroll));
   }
 
+  function shelfCenters(seats: readonly string[]) {
+    const anchor = addCenterY(seats.length) - SEAT / 2;
+    const wants = shelfCards.map((card) => {
+      const id = card.agentId === null ? null : agentDockSeatKey({ kind: "agent", id: card.agentId });
+      return id !== null && seats.includes(id) && !leaving.has(id) ? seatY(id, seats) : anchor - card.height / 2;
+    });
+    const tops = shelfCards.flatMap((card, index) =>
+      card.agentId === null ? [] : [(wants[index] ?? anchor) - card.height / 2],
+    );
+    if (tops.length > 0) {
+      const top = Math.min(...tops);
+      shelfCards.forEach((card, index) => {
+        if (card.agentId === null) wants[index] = top - SHELF_ITEM_GAP - card.height / 2;
+      });
+    }
+    return spreadShelf(
+      wants,
+      shelfCards.map((card) => card.height),
+    );
+  }
+
+  function placeShelf(instant = false) {
+    if (!shelfShown || shelfCards.length === 0) return;
+    const centers = shelfCenters(shelfSeats);
+    let moved = false;
+    shelfCards.forEach((card, index) => {
+      const center = centers[index] ?? card.y.target;
+      if (instant || !card.placed) {
+        card.y.jump(center);
+        card.placed = card.height > 0;
+      } else if (card.y.target !== center) {
+        card.y.to(center);
+        moved = true;
+      }
+    });
+    drawShelf();
+    if (moved) motion.kick();
+  }
+
+  function drawShelf() {
+    const lag = stretch.value * SEAT_LAG;
+    for (const card of shelfCards) card.element.style.top = `${card.y.value - card.height / 2 - lag}px`;
+  }
+
+  function measureShelf() {
+    for (const card of shelfCards) {
+      const height = card.element.offsetHeight;
+      if (height > 0) card.height = height;
+    }
+  }
+
+  function updateShelf(items: readonly AgentDockShelfItem[], shown: boolean) {
+    const appeared = shown && !shelfShown;
+    shelfShown = shown;
+    const previous = new Map(shelfCards.map((card) => [card.key, card]));
+    shelfCards = items.map((item) => {
+      const known = previous.get(item.key);
+      previous.delete(item.key);
+      if (known?.element === item.element) return known;
+      if (known) forgetShelfCard(known);
+      shelfResize?.observe(item.element);
+      return { ...item, height: 0, y: motion.spring(0, WOBBLY), placed: false };
+    });
+    for (const card of previous.values()) forgetShelfCard(card);
+    measureShelf();
+    placeShelf(appeared);
+    reportShape();
+  }
+
+  function forgetShelfCard(card: ShelfCard) {
+    shelfResize?.unobserve(card.element);
+    motion.drop(card.y);
+  }
+
   function revealScroll(index: number) {
     const count = state.seats.length;
     const top = SEAT_VIEW_INSET + index * SEAT_PITCH;
@@ -349,6 +503,7 @@ export function AgentDock(props: AgentDockProps) {
 
   function followScroll() {
     seatFades.measure();
+    placeShelf();
     const open = state.open;
     if (!open) return;
     neckY.to(seatY(open));
@@ -368,7 +523,7 @@ export function AgentDock(props: AgentDockProps) {
     seatScroll.style.top = `${seatViewTop(height) - pull * SEAT_LAG}px`;
     seatScroll.style.height = `${Math.max(0, height - DOCK_PAD * 2 - SEAT + SEAT_VIEW_INSET)}px`;
     seatList.style.height = `${Math.max(0, listH.value)}px`;
-    if (shelf) shelf.style.bottom = `${PANEL_HEIGHT - (addY.value - SEAT / 2 - pull * SEAT_LAG)}px`;
+    drawShelf();
     const arc = dockHandlePath(height, pull);
     handleArc.setAttribute("d", arc);
     handleHit.setAttribute("d", arc);
@@ -432,7 +587,7 @@ export function AgentDock(props: AgentDockProps) {
     if (moving) return report(null);
     const parts: Element[] = [dockEdge, ...(props.onDrag ? [handleHit] : [])];
     if (panelOpen.value > 0.001) parts.push(panelEdge);
-    if (shelf && !shelf.hidden) parts.push(shelf);
+    if (shelf && !shelf.hidden) parts.push(...shelfCards.map((card) => card.element));
     report(
       parts
         .map((element) => element.getBoundingClientRect())
@@ -584,6 +739,8 @@ export function AgentDock(props: AgentDockProps) {
     const move = (spring: Spring, value: number) => (instant ? spring.jump(value) : spring.to(value));
     move(dockH, dockHeight(count));
     move(addY, addCenterY(count));
+    shelfSeats = seats;
+    placeShelf(instant);
     const listHeight = SEAT_VIEW_INSET + seatsHeight(count);
     if (listHeight > listH.value) listH.jump(listHeight);
     else move(listH, listHeight);
@@ -656,7 +813,7 @@ export function AgentDock(props: AgentDockProps) {
             setState((draft) => {
               draft.drafts[id] = text;
             }),
-          send: (text) => void send(id, text),
+          send: () => void send(id),
           showError: (message) =>
             setState((draft) => {
               draft.errors[id] = message;
@@ -792,7 +949,8 @@ export function AgentDock(props: AgentDockProps) {
     if (!props.onMove || event.button !== 0 || endSeatDrag || leaving.has(id) || !state.seats.includes(id)) return;
     const element = event.currentTarget;
     const pointerId = event.pointerId;
-    const startY = event.clientY;
+    const stageTop = () => stage.getBoundingClientRect().top;
+    const startY = event.clientY - stageTop();
     const springs = seatSprings(id);
     const initial = [...state.seats];
     let order = initial;
@@ -818,8 +976,9 @@ export function AgentDock(props: AgentDockProps) {
     };
     const scroll = () => {
       const view = seatScroll.getBoundingClientRect();
-      const above = view.top + SEAT_FADE - pointerY;
-      const below = pointerY - (view.bottom - SEAT_FADE);
+      const top = stageTop();
+      const above = view.top - top + SEAT_FADE - pointerY;
+      const below = pointerY - (view.bottom - top - SEAT_FADE);
       const step = above > 0 ? -above : below > 0 ? below : 0;
       const before = seatScroll.scrollTop;
       if (step !== 0) seatScroll.scrollTop = before + step * SEAT_DRAG_SCROLL;
@@ -837,7 +996,7 @@ export function AgentDock(props: AgentDockProps) {
     };
     const move = (moved: PointerEvent) => {
       if (moved.pointerId !== pointerId) return;
-      pointerY = moved.clientY;
+      pointerY = moved.clientY - stageTop();
       if (!started && Math.abs(pointerY - startY) < SEAT_DRAG_START) return;
       if (!started) start();
       follow();
@@ -915,20 +1074,106 @@ export function AgentDock(props: AgentDockProps) {
       }),
   );
 
-  async function send(id = state.open, draft?: string) {
-    if (!id || state.sending[id]) return;
-    const text = (draft ?? state.drafts[id] ?? "").trim();
+  const imports = new Map<string, Set<Promise<unknown>>>();
+  const importing = new Map<string, number>();
+  onCleanup(() => {
+    for (const attachments of Object.values(state.attachments))
+      if (attachments.length) props.files?.discard(attachments);
+  });
+
+  async function importsEnded(id: string): Promise<void> {
+    for (;;) {
+      const running = imports.get(id);
+      if (!running?.size) return;
+      await Promise.allSettled([...running]);
+    }
+  }
+
+  function showError(id: string, message: string): void {
+    setState((draft) => {
+      draft.errors[id] = message;
+    });
+  }
+
+  function attachedCount(id: string): number {
+    const referenced = attachmentReferenceIds(state.drafts[id] ?? "");
+    const kept = (state.attachments[id] ?? []).filter((attachment) => referenced.has(attachment.id)).length;
+    return kept + (importing.get(id) ?? 0);
+  }
+
+  async function attachFiles(
+    id: string,
+    files: readonly File[],
+    selection?: ComposerSelection,
+    text?: string,
+  ): Promise<ComposerPasteResult | undefined> {
+    const seat = refOfKey(id);
+    const before = state.drafts[id] ?? "";
+    const at = selection ? { before, selection } : undefined;
+    const fallback = () => {
+      if (text === undefined) return undefined;
+      const result = insertPastedText(state.drafts[id] ?? "", text, at);
+      if (result)
+        setState((draft) => {
+          draft.drafts[id] = result.value;
+        });
+      return result;
+    };
+    const port = props.files;
+    if (!port?.accepts(seat)) {
+      if (text === undefined) showError(id, t("conversation.threads.error.files"));
+      return fallback();
+    }
+    const running = port.import(files, attachedCount(id));
+    const tracked = imports.get(id) ?? new Set();
+    imports.set(id, tracked.add(running));
+    importing.set(id, (importing.get(id) ?? 0) + files.length);
+    try {
+      const imported = await running;
+      if (imported.length === 0) return fallback();
+      const references = imported.map((attachment) => serializeAttachmentReference(attachment.name, attachment.id));
+      const result = insertAtSelection(state.drafts[id] ?? "", references.join(" "), at);
+      if (result.value.length > INPUT_LIMITS.messageText) {
+        port.discard(imported);
+        showError(id, t("error.agent.messageTooLong"));
+        return fallback();
+      }
+      setState((draft) => {
+        draft.drafts[id] = result.value;
+        draft.attachments[id] = [...(draft.attachments[id] ?? []), ...imported];
+      });
+      return result;
+    } catch (error) {
+      showError(id, errorMessage(error, t("composer.upload.failed")));
+      return fallback();
+    } finally {
+      tracked.delete(running);
+      importing.set(id, (importing.get(id) ?? 0) - files.length);
+    }
+  }
+
+  async function send(id = state.open) {
+    if (!id) return;
+    await importsEnded(id);
+    if (state.sending[id]) return;
+    const text = (state.drafts[id] ?? "").trim();
     if (!text) return;
     const key = ++pendingKey;
     const seat = refOfKey(id);
     const after = props.chat(seat).messages.at(-1)?.id ?? null;
+    const referenced = attachmentReferenceIds(text);
+    const attachments = [...(state.attachments[id] ?? [])];
+    const attachmentDraftIds = attachments
+      .filter((attachment) => referenced.has(attachment.id))
+      .map((attachment) => attachment.id);
     setState((draft) => {
       draft.drafts[id] = "";
+      draft.attachments[id] = [];
       draft.errors[id] = null;
       draft.sending[id] = true;
       draft.pending[id] = [...(draft.pending[id] ?? []), { key, text, messageId: null, after }];
     });
-    const result = await props.onSend(seat, text);
+    const result = await props.onSend(seat, text, attachmentDraftIds);
     setState((draft) => {
       draft.sending[id] = false;
       const pending = draft.pending[id] ?? [];
@@ -936,12 +1181,17 @@ export function AgentDock(props: AgentDockProps) {
       if ("error" in result) {
         if (index >= 0) pending.splice(index, 1);
         draft.errors[id] = result.error;
-        if (!draft.drafts[id]) draft.drafts[id] = text;
+        const typed = draft.drafts[id];
+        draft.drafts[id] = typed ? `${text}\n${typed}` : text;
+        draft.attachments[id] = [...attachments, ...(draft.attachments[id] ?? [])];
         return;
       }
       const sent = pending[index];
       if (sent) sent.messageId = result.messageId;
     });
+    if ("error" in result) return;
+    const unsent = attachments.filter((attachment) => !referenced.has(attachment.id));
+    if (unsent.length > 0) props.files?.discard(unsent);
   }
 
   const shownSeat = () => (state.shown ? seatFor(state.shown) : undefined);
@@ -1003,11 +1253,17 @@ export function AgentDock(props: AgentDockProps) {
   onSettled(() => {
     render();
     reportShape();
-    const resized = new ResizeObserver(() => reportShape());
-    if (shelf) resized.observe(shelf);
+    const resized = new ResizeObserver(() => {
+      measureShelf();
+      placeShelf();
+      reportShape();
+    });
+    shelfResize = resized;
+    for (const card of shelfCards) resized.observe(card.element);
     window.addEventListener("resize", reportShape);
     return () => {
       motion.stop();
+      shelfResize = undefined;
       resized.disconnect();
       window.removeEventListener("resize", reportShape);
     };
@@ -1116,6 +1372,7 @@ export function AgentDock(props: AgentDockProps) {
                     }}
                     style={{ left: `${DOCK_PAD}px` }}
                     data-dragging={draggedSeat() === id ? "" : undefined}
+                    data-temporary-start={firstTemporaryAfterSaved() === id ? "" : undefined}
                   >
                     <Show when={seatFor(id)}>
                       {(seat) => (
@@ -1308,6 +1565,7 @@ export function AgentDock(props: AgentDockProps) {
           stage={() => stage}
           onOpen={(agentId) => openChat(agentDockSeatKey({ kind: "agent", id: agentId }))}
           onShownChange={(shown) => props.onShelfChange?.(shown)}
+          onItemsChange={updateShelf}
           ref={(element) => {
             shelf = element;
             element.style.right = `${STAGE_WIDTH - DOCK_LEFT + SHELF_GAP}px`;
@@ -1339,6 +1597,9 @@ export function AgentDock(props: AgentDockProps) {
                     seat={seat()}
                     chat={props.chat(refOfKey(id))}
                     draft={state.drafts[id] ?? ""}
+                    attachments={state.attachments[id] ?? []}
+                    onPasteFiles={(files, selection, text) => attachFiles(id, files, selection, text)}
+                    onDropFiles={(files) => void attachFiles(id, files)}
                     pending={state.pending[id] ?? []}
                     error={state.errors[id] ?? null}
                     sending={state.sending[id] ?? false}
@@ -1365,7 +1626,17 @@ export function AgentDock(props: AgentDockProps) {
                       closeChat(false);
                       props.onOpenInMain(refOfKey(id));
                     }}
+                    onOpenTakeover={(takeover) => {
+                      closeChat(false);
+                      const openTakeover = props.answers?.openTakeover;
+                      if (openTakeover) openTakeover(takeover);
+                      else props.onOpenInMain(refOfKey(id));
+                    }}
                     onOpenWindow={openWindowFor(id)}
+                    onOpenThread={
+                      props.onOpenThread ? (threadId) => props.onOpenThread?.(refOfKey(id), threadId) : undefined
+                    }
+                    onNewThread={props.onNewThread ? () => props.onNewThread?.(refOfKey(id)) : undefined}
                     voice={chatVoice(id)}
                     agents={props.agents}
                     onSelectAgent={(agentId) => {

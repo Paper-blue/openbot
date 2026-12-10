@@ -143,13 +143,31 @@ export function instanceTransferIpcHandlers({
     return stageRemoteFile(serverId, path);
   };
 
-  const stageRemoteFile = async (serverId: string, path: string): Promise<InstanceTransferPreview> => {
-    if (inParts(serverId))
-      return runCauseEffect(
+  const runningUploads = new Map<string, { file: string; preview: Promise<InstanceTransferPreview> }>();
+
+  const uploadOnce = async (serverId: string, path: string): Promise<InstanceTransferPreview> => {
+    const info = await stat(path);
+    const file = JSON.stringify([path, info.size, info.mtimeMs]);
+    const running = runningUploads.get(serverId);
+    if (running?.file === file) return running.preview;
+    const upload = {
+      file,
+      preview: runCauseEffect(
         uploadTransferInParts(remoteServers, serverId, path, (sent, total) =>
           reportUploadProgress({ serverId, sent, total }),
         ),
-      );
+      ),
+    };
+    runningUploads.set(serverId, upload);
+    const release = () => {
+      if (runningUploads.get(serverId) === upload) runningUploads.delete(serverId);
+    };
+    void upload.preview.then(release, release);
+    return upload.preview;
+  };
+
+  const stageRemoteFile = async (serverId: string, path: string): Promise<InstanceTransferPreview> => {
+    if (inParts(serverId)) return uploadOnce(serverId, path);
     const info = await stat(path);
     if (!info.isFile() || info.size === 0) throw new Error(sourceText("error.import.chooseZip"));
     if (info.size > INSTANCE_TRANSFER_REMOTE_BYTES) throw new Error(sourceText("error.import.transferRemoteTooLarge"));
@@ -187,8 +205,13 @@ export function instanceTransferIpcHandlers({
     );
   };
 
-  const exportTo = async (serverId: string, agentIds: string[], path: string): Promise<string[]> => {
-    const input: ExportInstanceInput = { agentIds, includeFiles: true, includeSettings: true };
+  const exportTo = async (
+    serverId: string,
+    agentIds: string[],
+    includeFiles: boolean,
+    path: string,
+  ): Promise<string[]> => {
+    const input: ExportInstanceInput = { agentIds, includeFiles, includeSettings: true };
     if (serverId === LOCAL_SERVER_ID) {
       const prepared = await runCauseEffect(
         instanceTransfer.prepareExport(input, undefined, undefined, { sharedSkills: false }),
@@ -212,7 +235,7 @@ export function instanceTransferIpcHandlers({
     });
 
   const copy = async (
-    { fromServerId, agentIds }: CopyInstanceAgentsInput,
+    { fromServerId, agentIds, includeFiles = true }: CopyInstanceAgentsInput,
     serverId: string,
   ): Promise<InstanceTransferResult> => {
     if (fromServerId === serverId) throw new Error("Invalid copy request: the servers are the same.");
@@ -220,7 +243,9 @@ export function instanceTransferIpcHandlers({
     try {
       const path = join(directory, "agents.zip");
       const sharedSkills = sourceText("error.import.transferSharedSkillsSkipped");
-      const exportWarnings = (await exportTo(fromServerId, agentIds, path)).filter((text) => text !== sharedSkills);
+      const exportWarnings = (await exportTo(fromServerId, agentIds, includeFiles, path)).filter(
+        (text) => text !== sharedSkills,
+      );
       await runCauseEffect(instanceTransfer.keepCopiedSettings(path));
       const preview = await stageAt(serverId, path);
       const input: ApplyInstanceTransferInput = {
@@ -237,6 +262,26 @@ export function instanceTransferIpcHandlers({
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  };
+
+  const runningCopies = new Map<string, Promise<InstanceTransferResult>>();
+
+  const copyOnce = (input: CopyInstanceAgentsInput, serverId: string): Promise<InstanceTransferResult> => {
+    const key = JSON.stringify([
+      serverId,
+      input.fromServerId,
+      [...input.agentIds].sort(),
+      input.includeFiles !== false,
+    ]);
+    const running = runningCopies.get(key);
+    if (running) return running;
+    const result = copy(input, serverId);
+    runningCopies.set(key, result);
+    const release = () => {
+      if (runningCopies.get(key) === result) runningCopies.delete(key);
+    };
+    void result.then(release, release);
+    return result;
   };
 
   return {
@@ -281,7 +326,7 @@ export function instanceTransferIpcHandlers({
         },
       }),
       copy: payloadHandler(agentRequest(parseCopyInstanceAgentsInput), ({ serverId, payload }) =>
-        copy(payload, serverId),
+        copyOnce(payload, serverId),
       ),
     },
   };

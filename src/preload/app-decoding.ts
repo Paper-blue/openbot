@@ -1,6 +1,25 @@
+import { type AccountDeletionStatus, parseAccountDeletionStatus } from "@openbot/contracts/account-deletion";
 import { isAgentTemplateId } from "@openbot/contracts/agent-template-links";
-import { type BillingState, parseBillingState } from "@openbot/contracts/billing";
+import {
+  type BillingPlanChangePreview,
+  type BillingState,
+  parseBillingPlanChangePreview,
+  parseBillingState,
+} from "@openbot/contracts/billing";
 import { type BillingDetails, parseBillingDetails } from "@openbot/contracts/billing-details";
+import { type CreditMediaCatalog, parseCreditMediaCatalog } from "@openbot/contracts/credit-media";
+import {
+  type CreditActivity,
+  type CreditRedeemResult,
+  type CreditsState,
+  parseCreditActivity,
+  parseCreditRedeemResult,
+  parseCreditsState,
+} from "@openbot/contracts/credits";
+import {
+  type CustomServerCheckoutResult,
+  parseCustomServerCheckoutResult,
+} from "@openbot/contracts/custom-server-plans";
 import {
   type HostedServerCatalog,
   type HostedServerList,
@@ -86,6 +105,7 @@ import {
   isDiscoverModelsResult,
   isElevenLabsSpeechVoice,
   isPlanStartAfterMs,
+  isPreferredVoiceLanguages,
   isProviderDetectionSettings,
   isRemoteDesktopSetupStatus,
   isRemoteDesktopTestStatus,
@@ -103,6 +123,8 @@ import {
   type MobileConnectedDevice,
   type MobileConnectLink,
   type MobileConnectTicket,
+  type NearDepositAddress,
+  type NearWalletStatus,
   type NotificationOpenedEvent,
   type NotificationPreference,
   type OnePasswordConnectorStatus,
@@ -110,6 +132,8 @@ import {
   parseGitHubConnectorRepositories,
   parseGitHubConnectorStatus,
   parseLinkAccountStatus,
+  parseNearDepositAddress,
+  parseNearWalletStatus,
   parseOnePasswordConnectorStatus,
   QUIT_GUARDS,
   type RemoteDesktopSetupStatus,
@@ -129,6 +153,7 @@ import {
   type VoiceServerProbe,
   type VoiceServerSettings,
   type VoiceSettings,
+  type VoiceSettingsState,
   type VoiceStream,
   type VoiceStreamTranscript,
   type VoiceTranscriptionResult,
@@ -152,6 +177,7 @@ import {
   isMarketplaceSkillSlug,
   type MarketplaceListingLink,
 } from "@openbot/contracts/marketplace-links";
+import { decodeOwnerTransfer, type OwnerTransfer } from "@openbot/contracts/owner-transfer";
 import { isPluginSlug } from "@openbot/contracts/plugin-links";
 import { parseReferralState, type ReferralState } from "@openbot/contracts/referral";
 import {
@@ -165,8 +191,16 @@ import {
 
 export function decodeAppInfo(value: unknown): AppInfo {
   const info = decodeRecord(value, "app info");
-  const { platform, variant, analyticsCaptureUrl, analyticsInstallId, softwareRendering, hourCycle, aboveAppsSupport } =
-    info;
+  const {
+    platform,
+    variant,
+    analyticsCaptureUrl,
+    analyticsInstallId,
+    softwareRendering,
+    hourCycle,
+    aboveAppsSupport,
+    dynamicIslandUnavailable,
+  } = info;
   if (!isOneOf(["darwin", "win32", "linux"] as const, platform)) throw new Error("Invalid platform.");
   if (!isOneOf(["production", "dev", "preview"] as const, variant)) throw new Error("Invalid variant.");
   if (analyticsCaptureUrl !== undefined && !isString(analyticsCaptureUrl))
@@ -176,8 +210,13 @@ export function decodeAppInfo(value: unknown): AppInfo {
   if (softwareRendering !== undefined && !isBoolean(softwareRendering))
     throw new Error("Invalid software rendering flag.");
   if (hourCycle !== undefined && !isOneOf(["h12", "h23"] as const, hourCycle)) throw new Error("Invalid hour cycle.");
-  if (aboveAppsSupport !== undefined && !isOneOf(["restart", "unsupported"] as const, aboveAppsSupport))
+  if (
+    aboveAppsSupport !== undefined &&
+    !isOneOf(["restart", "unsupported", "no-compositor"] as const, aboveAppsSupport)
+  )
     throw new Error("Invalid agent dock screen support.");
+  if (dynamicIslandUnavailable !== undefined && !isBoolean(dynamicIslandUnavailable))
+    throw new Error("Invalid Dynamic Island availability.");
   return {
     name: requiredString(info, "name"),
     version: requiredString(info, "version"),
@@ -188,6 +227,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     ...(softwareRendering === undefined ? {} : { softwareRendering }),
     ...(hourCycle === undefined ? {} : { hourCycle }),
     ...(aboveAppsSupport === undefined ? {} : { aboveAppsSupport }),
+    ...(dynamicIslandUnavailable === undefined ? {} : { dynamicIslandUnavailable }),
   };
 }
 
@@ -373,12 +413,14 @@ function optionalAnalyticsEnabled(user: DynamicRecord): Pick<CentralAuthUser, "a
 
 function decodeCentralAuthIssue(value: unknown): CentralAuthIssue {
   const issue = decodeRecord(value, "account issue");
-  const { retryAfterSeconds, reference } = issue;
+  const { suggestion, retryAfterSeconds, reference } = issue;
+  if (suggestion !== undefined && !isString(suggestion)) throw new Error("Invalid suggestion.");
   if (retryAfterSeconds !== undefined && !isNumber(retryAfterSeconds)) throw new Error("Invalid retryAfterSeconds.");
   if (reference !== undefined && !isString(reference)) throw new Error("Invalid reference.");
   return {
     code: requiredString(issue, "code"),
     message: requiredString(issue, "message"),
+    ...(suggestion === undefined ? {} : { suggestion }),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(reference === undefined ? {} : { reference }),
   };
@@ -392,6 +434,15 @@ export function decodeMobileConnectTicket(value: unknown): MobileConnectTicket {
 export function decodeMobileConnectLink(value: unknown): MobileConnectLink {
   const link = decodeRecord(value, "Mobile Connect link");
   return { url: requiredString(link, "url"), createdAt: requiredNumber(link, "createdAt") };
+}
+
+export function decodeOwnerTransferOrNull(value: unknown): OwnerTransfer | null {
+  return value === null ? null : decodeOwnerTransfer(value);
+}
+
+export function decodeOwnerTransferList(value: unknown): OwnerTransfer[] {
+  if (!Array.isArray(value)) throw new Error("Invalid ownership transfers.");
+  return value.map(decodeOwnerTransfer);
 }
 
 export function decodeMobileConnectedDevices(value: unknown): MobileConnectedDevice[] {
@@ -467,6 +518,7 @@ export function decodeUpdatePreference(value: unknown): UpdatePreference {
     autoDownload: requiredBoolean(preference, "autoDownload"),
     allowRemoteUpdates: requiredBoolean(preference, "allowRemoteUpdates"),
     autoInstall: requiredBoolean(preference, "autoInstall"),
+    earlyAccess: requiredBoolean(preference, "earlyAccess"),
   };
 }
 
@@ -478,6 +530,8 @@ export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreferen
     keepAwake: nullableBoolean(preference, "keepAwake"),
     keepAwakeOnBattery: nullableBoolean(preference, "keepAwakeOnBattery"),
     quitGuard: decodeQuitGuard(preference.quitGuard),
+    useGpu: nullableBoolean(preference, "useGpu"),
+    useGpuAtStart: nullableBoolean(preference, "useGpuAtStart"),
   };
 }
 
@@ -566,9 +620,16 @@ export function decodeVoiceModelStatuses(value: unknown): VoiceModelStatus[] {
 }
 
 export function decodeVoiceSettings(value: unknown): VoiceSettings {
-  const { modelId, language } = decodeRecord(value, "voice settings");
+  const { modelId, language, preferredLanguages } = decodeRecord(value, "voice settings");
   if (!isVoiceModelId(modelId) || !isVoiceLanguage(language)) throw new Error("Invalid voice settings.");
-  return { modelId, language };
+  if (preferredLanguages === undefined || preferredLanguages === null)
+    return { modelId, language, preferredLanguages: null };
+  if (!isPreferredVoiceLanguages(preferredLanguages)) throw new Error("Invalid voice settings.");
+  return { modelId, language, preferredLanguages: [...preferredLanguages] };
+}
+
+export function decodeVoiceSettingsState(value: unknown): VoiceSettingsState {
+  return { ...decodeVoiceSettings(value), saved: requiredBoolean(decodeRecord(value, "voice settings"), "saved") };
 }
 
 export function decodeVoiceTranscriptionResult(value: unknown): VoiceTranscriptionResult {
@@ -720,6 +781,18 @@ export function decodeLinkAccountStatus(value: unknown): LinkAccountStatus {
   return status;
 }
 
+export function decodeNearWalletStatus(value: unknown): NearWalletStatus {
+  const status = parseNearWalletStatus(value);
+  if (!status) throw new Error("Invalid NEAR wallet response.");
+  return status;
+}
+
+export function decodeNearDepositAddress(value: unknown): NearDepositAddress {
+  const address = parseNearDepositAddress(value);
+  if (!address) throw new Error("Invalid NEAR deposit address response.");
+  return address;
+}
+
 export function decodeOnePasswordConnectorStatus(value: unknown): OnePasswordConnectorStatus {
   const status = parseOnePasswordConnectorStatus(value);
   if (!status) throw new Error("Invalid 1Password connector response.");
@@ -732,16 +805,52 @@ export function decodeBillingState(value: unknown): BillingState {
   return state;
 }
 
+export function decodeBillingPlanChangePreview(value: unknown): BillingPlanChangePreview {
+  const preview = parseBillingPlanChangePreview(value);
+  if (!preview) throw new Error("Invalid plan change response.");
+  return preview;
+}
+
 export function decodeBillingDetails(value: unknown): BillingDetails {
   const details = parseBillingDetails(value);
   if (!details) throw new Error("Invalid billing details response.");
   return details;
 }
 
+export function decodeAccountDeletionStatus(value: unknown): AccountDeletionStatus {
+  const status = parseAccountDeletionStatus(value);
+  if (!status) throw new Error("Invalid account deletion response.");
+  return status;
+}
+
 export function decodeReferralState(value: unknown): ReferralState {
   const state = parseReferralState(value);
   if (!state) throw new Error("Invalid referral state response.");
   return state;
+}
+
+export function decodeCreditsState(value: unknown): CreditsState {
+  const state = parseCreditsState(value);
+  if (!state) throw new Error("Invalid credits state response.");
+  return state;
+}
+
+export function decodeCreditRedeemResult(value: unknown): CreditRedeemResult {
+  const result = parseCreditRedeemResult(value);
+  if (!result) throw new Error("Invalid credit redeem response.");
+  return result;
+}
+
+export function decodeCreditActivity(value: unknown): CreditActivity {
+  const activity = parseCreditActivity(value);
+  if (!activity) throw new Error("Invalid credit activity response.");
+  return activity;
+}
+
+export function decodeCreditMediaCatalog(value: unknown): CreditMediaCatalog {
+  const catalog = parseCreditMediaCatalog(value);
+  if (!catalog) throw new Error("Invalid credit media catalog response.");
+  return catalog;
 }
 
 export function decodeLicenseState(value: unknown): LicenseState {
@@ -754,6 +863,12 @@ export function decodeHostedServer(value: unknown): HostedServerSummary {
   const server = parseHostedServerSummary(value);
   if (!server) throw new Error("Invalid hosted server response.");
   return server;
+}
+
+export function decodeCustomServerCheckoutResult(value: unknown): CustomServerCheckoutResult {
+  const result = parseCustomServerCheckoutResult(value);
+  if (!result) throw new Error("Invalid custom server checkout response.");
+  return result;
 }
 
 export function decodeServerClaim(value: unknown): ServerClaim {

@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-usage-reset-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-usage-reset-"));
@@ -136,6 +137,7 @@ const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   resolveUploadTarget: unused,
@@ -174,8 +176,7 @@ function turnInputs(): string[] {
 
 function turnModels(): string[] {
   try {
-    return readFileSync(modelLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(modelLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {
@@ -185,8 +186,7 @@ function turnModels(): string[] {
 
 function consumed(): { idempotencyKey: unknown; outcome: string }[] {
   try {
-    return readFileSync(consumeLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(consumeLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {

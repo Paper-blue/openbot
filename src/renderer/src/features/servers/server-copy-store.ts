@@ -23,26 +23,42 @@ interface ServerCopyState {
   progress: TransferUploadState | null;
   result: InstanceTransferResult | null;
   error: string | null;
+  includeFiles: boolean;
 }
+
+interface RunningCopy {
+  fromId: string;
+  toId: string;
+  includeFiles: boolean;
+  result: Promise<InstanceTransferResult>;
+}
+
+const runningCopies = new Map<string, RunningCopy>();
 
 export function createServerCopyStore(
   serverId: string,
   servers: () => readonly CopyAgentsServer[],
   calls: ServerCopyCalls,
 ) {
+  const running = runningCopies.get(serverId);
   const [state, setState] = createStore<ServerCopyState>({
-    fromId: serverId,
-    toId: untrack(servers).find((server) => server.id !== serverId)?.id ?? null,
+    fromId: running?.fromId ?? serverId,
+    toId: running?.toId ?? untrack(servers).find((server) => server.id !== serverId)?.id ?? null,
     fromAgents: null,
     toAgents: null,
     fromError: null,
     toError: null,
-    phase: "idle",
+    phase: running ? "copying" : "idle",
     progress: null,
     result: null,
     error: null,
+    includeFiles: running?.includeFiles ?? true,
   });
-  let copyingTo: string | null = null;
+  let copyingTo: string | null = running?.toId ?? null;
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+  });
 
   const stopProgress = calls.onUploadProgress?.(({ serverId: target, sent, total }) => {
     if (target !== copyingTo || state.phase !== "copying") return;
@@ -116,8 +132,44 @@ export function createServerCopyStore(
 
   const loadError = () => state.fromError ?? state.toError;
 
+  function followCopy(copying: RunningCopy): void {
+    const settled = () => {
+      if (disposed) return false;
+      if (runningCopies.get(serverId) === copying) runningCopies.delete(serverId);
+      return true;
+    };
+    void copying.result.then(
+      (result) => {
+        if (!settled()) return;
+        setState((draft) => {
+          draft.phase = "done";
+          draft.progress = null;
+          draft.result = result;
+        });
+        load("to", copying.toId);
+      },
+      (error: unknown) => {
+        if (!settled()) return;
+        setState((draft) => {
+          draft.phase = "idle";
+          draft.progress = null;
+          draft.error = message(error, "settings.transfer.copy.failed");
+        });
+      },
+    );
+  }
+
+  if (running) followCopy(running);
+
+  function setIncludeFiles(includeFiles: boolean): void {
+    setState((draft) => {
+      draft.includeFiles = includeFiles;
+    });
+  }
+
   function copy(agentIds: string[]): void {
     const toId = state.toId;
+    const includeFiles = state.includeFiles;
     if (!toId || agentIds.length === 0) return;
     copyingTo = toId;
     setState((draft) => {
@@ -125,32 +177,26 @@ export function createServerCopyStore(
       draft.progress = null;
       draft.error = null;
     });
-    void calls
-      .copy({ fromServerId: state.fromId, agentIds }, toId)
-      .then((result) => {
-        desktopAnalytics.track("server_transfer_action", { action: "copy", result: "succeeded" });
-        setState((draft) => {
-          draft.phase = "done";
-          draft.progress = null;
-          draft.result = result;
-        });
-        load("to", toId);
-      })
-      .catch((error: unknown) => {
+    const copying = {
+      fromId: state.fromId,
+      toId,
+      includeFiles,
+      result: calls.copy({ fromServerId: state.fromId, agentIds, includeFiles }, toId),
+    };
+    runningCopies.set(serverId, copying);
+    void copying.result.then(
+      () => desktopAnalytics.track("server_transfer_action", { action: "copy", result: "succeeded" }),
+      () =>
         desktopAnalytics.track("server_transfer_action", {
           action: "copy",
           result: "failed",
           failure_code: "copy_failed",
-        });
-        setState((draft) => {
-          draft.phase = "idle";
-          draft.progress = null;
-          draft.error = message(error, "settings.transfer.copy.failed");
-        });
-      });
+        }),
+    );
+    followCopy(copying);
   }
 
-  return { state, loadError, setFrom, setTo, copy };
+  return { state, loadError, setFrom, setTo, setIncludeFiles, copy };
 }
 
 function message(error: unknown, fallback: "settings.transfer.copy.loadFailed" | "settings.transfer.copy.failed") {

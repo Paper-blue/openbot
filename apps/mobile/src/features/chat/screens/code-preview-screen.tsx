@@ -1,7 +1,7 @@
 import { GlassView } from "expo-glass-effect";
 import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
-import { Spinner, Typography } from "heroui-native";
+import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import AppWindow from "lucide-react-native/icons/app-window";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
@@ -20,7 +20,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
 import { shareLocalAttachment } from "@/features/chat/components/attachment-preview";
 import { ScrollingCodeBlock } from "@/features/chat/components/chat-code-block";
-import { ChatGlassIconButton, ChatGlassLabel } from "@/features/chat/components/chat-glass-icon-button";
+import {
+  ChatGlassButton,
+  ChatGlassIconButton,
+  ChatGlassLabel,
+} from "@/features/chat/components/chat-glass-icon-button";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
 import { CodeDocument } from "@/features/chat/components/code-document";
 import DiagramCanvas from "@/features/chat/components/diagram-canvas.dom";
@@ -28,10 +32,12 @@ import { SpreadsheetFilePreview } from "@/features/chat/components/file-document
 import { HtmlPage } from "@/features/chat/components/html-page";
 import HtmlPreview from "@/features/chat/components/html-preview.dom";
 import { PdfPreview } from "@/features/chat/components/pdf-preview";
+import { RemoteContentHold } from "@/features/chat/components/remote-content-hold";
 import { copyToClipboard } from "@/features/chat/components/use-copy-message";
 import { type CodePreviewEntry, codePreview } from "@/features/chat/model/code-preview-store";
 import { type MarkdownPreviewPart, markdownPreviewSeries } from "@/features/chat/model/markdown-preview-parts";
-import { useMermaidDiagram } from "@/features/chat/model/mermaid-diagrams";
+import { loadMermaidDiagram, useMermaidDiagram } from "@/features/chat/model/mermaid-diagrams";
+import { webLink } from "@/features/chat/model/message-file-target";
 import { textPreviewParts } from "@/features/chat/model/text-preview-parts";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { SheetScrollEdgeEffect } from "@/shared/components/sheet-scroll-edge-effect";
@@ -54,15 +60,6 @@ const TITLE_ENTER = new Keyframe({
 const HEADER_OFFSET = 8;
 const HEADER_HEIGHT = 48;
 const PART_BAR_OFFSET = 8;
-
-function webLink(href: string): string | null {
-  try {
-    const url = new URL(href);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
-  } catch {
-    return null;
-  }
-}
 
 export function CodePreviewScreen() {
   const { previewId } = useLocalSearchParams<{ previewId: string }>();
@@ -87,6 +84,10 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
   const [codeOpened, setCodeOpened] = useState(view === "code");
   if (view === "code" && !codeOpened) setCodeOpened(true);
   const [wrap, setWrap] = useState(false);
+  const remoteContent = entry.remoteContent === true;
+  const [pageRun, setPageRun] = useState(remoteContent);
+  const [pageFailed, setPageFailed] = useState(false);
+  const runnablePage = entry.kind === "html" && Boolean(entry.file) && HtmlPage !== null;
   const headerBottom = insets.top + HEADER_OFFSET + HEADER_HEIGHT + HEADER_OFFSET;
   const title =
     entry.file?.name ??
@@ -177,12 +178,18 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
         ) : entry.kind === "spreadsheet" && file ? (
           <SpreadsheetFilePreview uri={file.uri} title={title} insets={{ top: headerBottom, bottom: insets.bottom }} />
         ) : entry.kind === "html" && file && HtmlPage ? (
-          <HtmlPage
-            source={entry.source}
-            title={title}
-            mode="screen"
-            insets={{ top: headerBottom, bottom: insets.bottom }}
-          />
+          pageFailed ? (
+            <PageFailed file={file} />
+          ) : (
+            <HtmlPage
+              source={entry.source}
+              title={title}
+              mode="screen"
+              scripts={pageRun}
+              insets={{ top: headerBottom, bottom: insets.bottom }}
+              onFailed={() => setPageFailed(true)}
+            />
+          )
         ) : entry.kind === "html" ? (
           <HtmlPreview
             source={entry.source}
@@ -198,12 +205,17 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
             dom={{ ...expoGoDomOptions, style: { flex: 1 }, containerStyle: { flex: 1 }, scrollEnabled: false }}
           />
         ) : entry.kind === "markdown" ? (
-          <MarkdownPreview source={entry.source} insets={{ top: headerBottom, bottom: insets.bottom }} />
+          <MarkdownPreview
+            source={entry.source}
+            remoteContent={remoteContent}
+            insets={{ top: headerBottom, bottom: insets.bottom }}
+          />
         ) : entry.kind === "mermaid" ? (
           <DiagramPreview
             source={entry.source}
             title={title}
             dark={theme === "dark"}
+            remoteContent={remoteContent}
             insets={{ top: headerBottom, bottom: insets.bottom }}
             background={String(background)}
           />
@@ -223,6 +235,28 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
           />
         </SwitchLayer>
       )}
+      {view === "preview" && runnablePage && !pageRun && !pageFailed ? (
+        <View
+          className="absolute inset-x-0 z-20 flex-row items-center justify-center"
+          pointerEvents="box-none"
+          style={{ bottom: insets.bottom + PART_BAR_OFFSET }}
+        >
+          <ChatGlassButton
+            accessibilityLabel={t("mobile.chat.preview.runPage")}
+            className="h-12 flex-row items-center justify-center px-5"
+            fallbackBackground={fieldBackground}
+            liquidGlassAvailable={liquidGlass}
+            onPress={() => {
+              void haptics.impact("soft");
+              setPageRun(true);
+            }}
+          >
+            <Typography.Paragraph type="body-sm" weight="semibold">
+              {t("mobile.chat.preview.runPage")}
+            </Typography.Paragraph>
+          </ChatGlassButton>
+        </View>
+      ) : null}
       {view === "code" && partCount > 1 ? (
         <View
           className="absolute inset-x-0 z-20 flex-row items-center justify-center gap-2"
@@ -240,7 +274,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
             liquidGlassAvailable={liquidGlass}
             onPress={() => selectPart(textPart - 1)}
           >
-            <ChevronLeft color={String(foreground)} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ChevronLeft color={String(foreground)} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           <ChatGlassLabel fallbackBackground={fieldBackground} liquidGlassAvailable={liquidGlass}>
             <Typography.Paragraph type="body-sm" className="font-semibold text-foreground">
@@ -254,7 +288,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
             liquidGlassAvailable={liquidGlass}
             onPress={() => selectPart(textPart + 1)}
           >
-            <ChevronRight color={String(foreground)} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ChevronRight color={String(foreground)} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
         </View>
       ) : null}
@@ -273,7 +307,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
             router.back();
           }}
         >
-          <ArrowLeft color={String(foreground)} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+          <ArrowLeft color={String(foreground)} size={24} style={MIRROR_IN_RTL} />
         </ChatGlassIconButton>
         <GlassCapsule liquidGlass={liquidGlass} fallbackBackground={fieldBackground} style={{ flexShrink: 1 }}>
           <Animated.View
@@ -308,7 +342,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
               accessibilityLabel={t("mobile.chat.preview.options")}
               className="flex-1 items-center justify-center"
             >
-              <Ellipsis color={String(foreground)} size={24} strokeWidth={2} />
+              <Ellipsis color={String(foreground)} size={24} />
             </View>
           </GlassCapsule>
         </MenuView>
@@ -352,7 +386,29 @@ function GlassCapsule({
 
 const PART_GAP = 10;
 
-function MarkdownPreview({ source, insets }: { source: string; insets: { top: number; bottom: number } }) {
+function PageFailed({ file }: { file: NonNullable<CodePreviewEntry["file"]> }) {
+  const { t } = useText();
+  return (
+    <View className="flex-1 items-center justify-center gap-4 px-6">
+      <Typography.Paragraph className="text-center text-muted">
+        {t("mobile.chat.preview.pageFailed")}
+      </Typography.Paragraph>
+      <Button variant="secondary" size="sm" onPress={() => void shareLocalAttachment(file)}>
+        <Button.Label>{t("mobile.chat.preview.share")}</Button.Label>
+      </Button>
+    </View>
+  );
+}
+
+function MarkdownPreview({
+  source,
+  remoteContent,
+  insets,
+}: {
+  source: string;
+  remoteContent: boolean;
+  insets: { top: number; bottom: number };
+}) {
   const sides = useSafeAreaInsets();
   const text = useMemo(() => source.replace(/\r\n?/gu, "\n"), [source]);
   const [series, setSeries] = useState(() => markdownPreviewSeries(text));
@@ -384,7 +440,7 @@ function MarkdownPreview({ source, insets }: { source: string; insets: { top: nu
           {item.kind === "code" ? (
             <ScrollingCodeBlock text={item.text} pieces={item.pieces} language={item.language} />
           ) : (
-            <ChatMarkdown body={item.source} color={undefined} finished selectable />
+            <ChatMarkdown body={item.source} color={undefined} finished selectable remoteContent={remoteContent} />
           )}
         </View>
       )}
@@ -397,17 +453,29 @@ function DiagramPreview({
   source,
   title,
   dark,
+  remoteContent,
   insets,
   background,
 }: {
   source: string;
   title: string;
   dark: boolean;
+  remoteContent: boolean;
   insets: { top: number; bottom: number };
   background: string;
 }) {
   const { t } = useText();
-  const diagram = useMermaidDiagram(source, dark);
+  const diagram = useMermaidDiagram(source, dark, remoteContent);
+  if (diagram?.status === "held")
+    return (
+      <View className="flex-1 items-center justify-center px-6">
+        <RemoteContentHold
+          message={t("mobile.chat.preview.diagramRemoteContent")}
+          action={t("mobile.chat.preview.loadDiagram")}
+          onPress={() => loadMermaidDiagram(source)}
+        />
+      </View>
+    );
   if (diagram?.status !== "ready")
     return (
       <View className="flex-1 items-center justify-center px-6">

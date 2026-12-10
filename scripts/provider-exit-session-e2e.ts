@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-exit-session-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-exit-"));
@@ -168,6 +169,7 @@ const RESUME_METHODS = PROVIDER === "codex" ? ["thread/resume"] : ["session/resu
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   userControlTabFor: () => null,
@@ -188,8 +190,7 @@ const browser: AgentBrowserHost = {
 
 function protocol(): ProtocolLine[] {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line): ProtocolLine => JSON.parse(line));
   } catch {
@@ -227,6 +228,7 @@ function driverRuntime(name: string) {
   const runtime = new CuaDriverRuntime({
     executable: fakeDriver,
     endpoint: { kind: "unix-socket", directory: join(driverRoot, name) },
+    stateDirectory: join(driverRoot, `${name}-home`),
     supported: true,
     hostBundleId: "run.openbot.e2e",
     platform: "darwin",

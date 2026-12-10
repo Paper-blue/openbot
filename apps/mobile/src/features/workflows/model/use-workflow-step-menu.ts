@@ -1,11 +1,11 @@
 import type { WorkflowNode } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
-import { Alert } from "react-native";
 import { useWorkflowDraft, type WorkflowDraft } from "@/features/workflows/model/workflow-draft";
 import { type GraphPlace, placeParams } from "@/features/workflows/model/workflow-graph-edit";
 import { canMove, type FlowList, outlineListOf } from "@/features/workflows/model/workflow-outline";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 export function openStep(node: WorkflowNode) {
@@ -29,7 +29,7 @@ export function confirmRemove(node: WorkflowNode, draft: WorkflowDraft, remove: 
     return;
   }
   const count = draft.outline.yes.length + draft.outline.no.length;
-  Alert.alert(
+  showConfirmSheet(
     text.t("mobile.workflow.editor.deleteConditionTitle"),
     count > 0
       ? text.t("mobile.workflow.editor.deleteConditionPaths", { count })
@@ -70,10 +70,10 @@ export function useWorkflowStepMenu(node: WorkflowNode, draft: WorkflowDraft) {
         deleteGroup,
       ]
     : [
-        ...(outline && flowList && canMove(outline, node.id, -1)
+        ...(outline && flowList && canMove(draft.graph, outline, node.id, -1)
           ? [{ id: "up", title: t("mobile.workflow.editor.moveUp"), image: "arrow.up" } satisfies MenuAction]
           : []),
-        ...(outline && flowList && canMove(outline, node.id, 1)
+        ...(outline && flowList && canMove(draft.graph, outline, node.id, 1)
           ? [{ id: "down", title: t("mobile.workflow.editor.moveDown"), image: "arrow.down" } satisfies MenuAction]
           : []),
         ...(flowList

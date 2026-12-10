@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/usage-read-pacing-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-usage-pacing-"));
@@ -96,6 +97,7 @@ const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   resolveUploadTarget: unused,
@@ -126,8 +128,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function reads(): { pid: number; failed: boolean }[] {
   if (!existsSync(readLog)) return [];
-  return readFileSync(readLog, "utf8")
-    .split("\n")
+  return completeLines(readFileSync(readLog, "utf8"))
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

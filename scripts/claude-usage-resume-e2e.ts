@@ -13,6 +13,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-usage-resume-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-usage-resume-"));
@@ -200,6 +201,7 @@ const report: {
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   userControlTabFor: () => null,
@@ -230,8 +232,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function spawns(): { pid: number; resume: string | null; sessionId: string }[] {
   try {
-    return readFileSync(spawnLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(spawnLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {

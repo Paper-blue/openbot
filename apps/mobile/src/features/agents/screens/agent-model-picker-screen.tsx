@@ -3,7 +3,7 @@ import { router, Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useEffect, useState } from "react";
-import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
+import { type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useAgentModelPicker, withAccountModels } from "@/features/agents/model/agent-model-picker";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -16,6 +16,7 @@ import {
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -43,7 +44,9 @@ export function AgentModelPickerScreen() {
   }, [request]);
   const words = search.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const options = withAccountModels(
-    models.data?.filter((option) => option.provider === request?.provider) ?? [],
+    models.data?.filter(
+      (option) => option.provider === request?.provider && (option.listing !== "kept" || option.id === request?.model),
+    ) ?? [],
     request?.accountModels ?? [],
   );
   const matches = options.filter((option) => {
@@ -85,17 +88,23 @@ export function AgentModelPickerScreen() {
         />
       )}
       {!request ? null : models.isError ? (
-        <SettingsSection>
-          <SettingsRow disclosure={false} onPress={() => void models.refetch()}>
-            <Typography.Paragraph>{t("mobile.agent.runtime.retryModels")}</Typography.Paragraph>
-          </SettingsRow>
-        </SettingsSection>
+        <View className="px-4">
+          <RetryLine
+            message={t("mobile.agent.runtime.modelsFailed")}
+            retrying={models.isFetching}
+            onRetry={() => void models.refetch()}
+          />
+        </View>
       ) : models.isPending ? (
         <SettingsNote>{t("mobile.agent.runtime.loadingModels")}</SettingsNote>
       ) : options.length === 0 ? (
         <SettingsNote>{t("mobile.agent.runtime.noModels")}</SettingsNote>
       ) : matches.length === 0 ? (
-        <SettingsNote>{t("mobile.agent.runtime.noMatches")}</SettingsNote>
+        <SettingsNote>
+          {request.provider === "openrouter"
+            ? t("mobile.agent.runtime.openrouterNoMatches")
+            : t("mobile.agent.runtime.noMatches")}
+        </SettingsNote>
       ) : (
         <SettingsSection>
           {matches.slice(0, limit).map((option) => {
@@ -106,7 +115,7 @@ export function AgentModelPickerScreen() {
                 checked={on}
                 disclosure={false}
                 supportingText={option.name === option.id ? undefined : option.id}
-                trailing={on ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+                trailing={on ? <Check size={18} color={accent} /> : null}
                 onPress={() => {
                   void haptics.selection();
                   request.choose(option);

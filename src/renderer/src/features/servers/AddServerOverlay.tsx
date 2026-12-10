@@ -46,6 +46,7 @@ import { AddServerDialog, HostedPricingPage } from "../../lazy-views";
 import { holdHostRestartNotice } from "../updates/host-restart-toast";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import type { PricingPagePlacement } from "../window/window-page-context";
+import { hostedServerDefaultName } from "./hosted-server-name";
 
 type PlansEvent = DesktopAnalyticsProperties<"hosted_server_plans_action">;
 
@@ -88,6 +89,7 @@ interface AddServerOverlayProps {
   onJoinWithInvite?: (() => void) | undefined;
   onCreateLocal?: (() => void) | undefined;
   onInstallServer?: (() => void) | undefined;
+  onDownloadApp?: (() => void) | undefined;
   onManageServers?: (() => void) | undefined;
 }
 
@@ -305,6 +307,9 @@ function AddServerSession(
       case "starting":
       case "waking":
         return "starting";
+      case "stopping":
+      case "stopped":
+        return state.paid && (server.error === null || server.error === "plan_ended") ? "starting" : "error";
       case "running": {
         const entry = onRail(server.serverId);
         if (!entry) return "connecting";
@@ -369,9 +374,11 @@ function AddServerSession(
 
   function nextName(): string {
     const text = currentText();
-    return state.serverCount === 0
-      ? text.t("server.hosted.defaultName")
-      : text.t("server.hosted.defaultNameNumbered", { number: state.serverCount + 1 });
+    return hostedServerDefaultName(
+      state.serverCount === 0
+        ? text.t("server.hosted.defaultName")
+        : text.t("server.hosted.defaultNameNumbered", { number: state.serverCount + 1 }),
+    );
   }
 
   function create(input: CreateHostedServerInput): Promise<CreatedHostedServer> {
@@ -601,6 +608,7 @@ function AddServerSession(
                   onManageServers={manageServers()}
                   onCreateLocal={props.onCreateLocal}
                   onInstallServer={props.onInstallServer}
+                  onDownloadApp={props.onDownloadApp}
                   onJoinWithInvite={joinWithInvite()}
                 />
               </Show>
@@ -623,6 +631,7 @@ function AddServerSession(
               onJoinWithInvite={joinWithInvite()}
               onCreateLocal={props.onCreateLocal}
               onInstallServer={props.onInstallServer}
+              onDownloadApp={props.onDownloadApp}
               onCurrencyChange={(next) => trackPlans("currency_changed", { currency: HOSTED_BILLING_CURRENCY[next] })}
               onBillingChange={(next) =>
                 trackPlans("interval_changed", { interval: next === "yearly" ? "year" : "month" })

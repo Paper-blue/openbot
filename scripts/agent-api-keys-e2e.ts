@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { AgentEvent, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { redactText } from "@openbot/logging";
@@ -48,6 +49,29 @@ class RecordingClient extends CodexAppServerClient {
   }
 }
 
+class AnsweredClient extends RecordingClient {
+  readonly #waiters = new Map<RequestId, () => void>();
+
+  override respond(id: RequestId, result: unknown): void {
+    super.respond(id, result);
+    this.#waiters.get(id)?.();
+    this.#waiters.delete(id);
+  }
+
+  async answered(id: RequestId): Promise<string | undefined> {
+    if (this.answers.has(id)) return this.answers.get(id);
+    const giveUp = new AbortController();
+    const answer = new Promise<string | undefined>((done) => this.#waiters.set(id, () => done(this.answers.get(id))));
+    const noAnswer = delay(5_000, undefined, { signal: giveUp.signal }).catch(() => undefined);
+    try {
+      return await Promise.race([answer, noAnswer]);
+    } finally {
+      giveUp.abort();
+      this.#waiters.delete(id);
+    }
+  }
+}
+
 interface AgentAnswer {
   status: string;
   blockId?: string;
@@ -85,9 +109,14 @@ const registryHost = {
       snapshot.revision += 1;
     },
   },
-  browser: { listTabs: () => [], beginTakeover: () => Effect.void, endTakeover: () => {} },
+  browser: {
+    listTabs: () => [],
+    toolCanUseTab: () => false,
+    beginTakeover: () => Effect.succeed(false),
+    endTakeover: () => {},
+  },
   hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
-  routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {} },
+  routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
   emit: (event: AgentEvent) => events.push(event),
   emitError: () => {},
   emitRuntimeSnapshot: () => {},
@@ -174,12 +203,10 @@ try {
     ]);
   });
 
-  await step("a member cannot answer, and the form stays open", async () => {
+  await step("a member saves the key", async () => {
     const { id, spec } = requestKey({ name: "OPENAI_API_KEY", title: "OpenAI API key" }, "turn-1");
-    await assert.rejects(answer(id, submitted(spec, KEY), MEMBER));
-    assert.equal(client.answers.has(id), false);
     assert.deepEqual(await Effect.runPromise(apiKeys.list(AGENT)), []);
-    await answer(id, submitted(spec, KEY));
+    await answer(id, submitted(spec, KEY), MEMBER);
     const result = agentAnswer(client.answers.get(id));
     const path = join(root, "agent-api-keys", AGENT, "OPENAI_API_KEY");
     assert.deepEqual(result, { status: "saved", blockId: `block-${id}`, name: "OPENAI_API_KEY", path });
@@ -790,9 +817,7 @@ try {
       const { id, spec } = ask("DEPLOY_TOKEN", "turn-vault-1");
       const values = { [API_KEY_FIELD_ID]: ` ${VAULT_KEY}\n`, [API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" };
       const answers = uiBlockAnswersFromResponse(spec, { actionId: "submit", values });
-      await assert.rejects(respond(id, answers, MEMBER));
-      assert.equal(vault.items.apiKeys("agent-4").length, 0, "a member saved a key in the Vault");
-      await respond(id, answers);
+      await respond(id, answers, MEMBER);
       const vaultPath = join(root, "form-api-keys", ".vault", AGENT, "DEPLOY_TOKEN");
       const result = agentAnswer(formClient.answers.get(id));
       assert.deepEqual(result, {
@@ -855,6 +880,133 @@ try {
     assert.deepEqual(vault.items.apiKeys("agent-4"), []);
     assert.deepEqual(await Effect.runPromise(keys.list("agent-4")), []);
     await assert.rejects(stat(join(root, "private-api-keys", ".vault", "agent-4", "PRIVATE_TOKEN")));
+  });
+
+  await step("a typed key that the form cannot read keeps the form open, and saves nothing", async () => {
+    const { keys, registry: unreadRegistry } = await vaultRegistry("unread");
+    const spec = apiKeyFormSpec({ name: "UNREAD_TOKEN", title: "Unread token", vault: true });
+    assert.ok(spec);
+    const id = nextRequest++;
+    unreadRegistry.surfaceUiBlock(
+      client,
+      { id, method: "item/tool/call", params: { threadId: THREAD, turnId: "turn-unread" } },
+      { blockId: `block-${id}`, spec, apiKey: { name: "UNREAD_TOKEN", vault: true } },
+    );
+    const respond = (answers: Record<string, string[]>, responder?: PromptResponder) =>
+      runCauseEffect(unreadRegistry.respondToPrompt({ requestId: id, answers }, responder));
+    const unreadable = /OpenBot could not read the API key/;
+    await assert.rejects(
+      respond({ [API_KEY_FIELD_ID]: [KEY], [API_KEY_SCOPE_FIELD_ID]: ["Todos os agentes"] }, MEMBER),
+      unreadable,
+    );
+    await assert.rejects(
+      respond({ [API_KEY_FIELD_ID]: [KEY], [API_KEY_SCOPE_FIELD_ID]: ["Todos os agentes"] }),
+      unreadable,
+    );
+    await assert.rejects(
+      respond({ [API_KEY_FIELD_ID]: ["k".repeat(8_001)], [API_KEY_SCOPE_FIELD_ID]: ["All agents (Vault)"] }),
+      unreadable,
+    );
+    assert.equal(client.answers.has(id), false, "the agent got an answer for a refused form");
+    assert.deepEqual(await Effect.runPromise(keys.list(AGENT)), []);
+    const message = snapshot.messages.find((candidate) => candidate.uiBlock?.blockId === `block-${id}`);
+    assert.equal(message?.uiBlock?.state.status, "pending");
+    await respond({ [API_KEY_FIELD_ID]: [KEY], [API_KEY_SCOPE_FIELD_ID]: ["All agents (Vault)"] });
+    assert.equal(agentAnswer(client.answers.get(id)).status, "saved");
+    assert.deepEqual(
+      (await Effect.runPromise(keys.list(AGENT))).map((key) => key.name),
+      ["UNREAD_TOKEN"],
+    );
+  });
+
+  await step("with a provider time limit, the form stays open and a late key goes to the agent", async () => {
+    const vault = new VaultService({
+      store: new VaultStore(join(root, "openbot-vault-late.json"), REVERSING_CIPHER),
+      canPersist: () => true,
+    });
+    await Effect.runPromise(vault.load());
+    const keys = new AgentApiKeys(join(root, "late-api-keys"), vault.items);
+    const lateAnswers: Array<{ target: unknown; text: string }> = [];
+    const lateRegistry = new AttentionRegistry({
+      ...registryHost,
+      apiKeys: keys,
+      vaultItems: vault.items,
+      agentName: () => "Coder",
+      lateAnswerTarget: () => ({}),
+      sendLateAnswer: (_agentId, target, text) => lateAnswers.push({ target, text }),
+    });
+    const lateClient = new AnsweredClient("/nonexistent/codex");
+    const ask = (name: string, turnId: string, answerBeforeMs: number) => {
+      const spec = apiKeyFormSpec({ name, title: `${name} for the deploy`, vault: true });
+      assert.ok(spec?.type === "form", "the router would refuse this form");
+      const id = nextRequest++;
+      lateRegistry.surfaceUiBlock(
+        lateClient,
+        { id, method: "item/tool/call", params: { threadId: THREAD, turnId }, answerBeforeMs },
+        { blockId: `block-${id}`, spec, apiKey: { name, vault: true } },
+      );
+      return { id, spec };
+    };
+    const submit = (id: number, spec: UiBlockSpec, value: string) =>
+      runCauseEffect(
+        lateRegistry.respondToPrompt(
+          {
+            requestId: id,
+            answers: uiBlockAnswersFromResponse(spec, {
+              actionId: "submit",
+              values: { [API_KEY_FIELD_ID]: value, [API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" },
+            }),
+          },
+          MEMBER,
+        ),
+      );
+
+    const late = ask("LATE_TOKEN", "turn-late", 1);
+    const waiting = agentAnswer(await lateClient.answered(late.id));
+    assert.equal(waiting.status, "waiting");
+    assert.equal(waiting.blockId, `block-${late.id}`);
+    assert.match(waiting.next ?? "", /Do not call request_api_key again/);
+    assert.match(waiting.next ?? "", /a new form in this chat closes this one/);
+    lateRegistry.cancelRequest(lateClient, late.id, true);
+    lateRegistry.clearForTurn(THREAD, "turn-late", true);
+    const open = snapshot.messages.find((candidate) => candidate.uiBlock?.blockId === `block-${late.id}`);
+    assert.equal(open?.uiBlock?.state.status, "pending");
+    await submit(late.id, late.spec, VAULT_KEY);
+    const latePath = join(root, "late-api-keys", ".vault", AGENT, "LATE_TOKEN");
+    assert.equal(await readFile(latePath, "utf8"), VAULT_KEY);
+    assert.deepEqual(lateAnswers, [
+      { target: {}, text: `> LATE_TOKEN for the deploy\n\n\`LATE_TOKEN\`\n\n\`${latePath}\`` },
+    ]);
+    const saved = snapshot.messages.find((candidate) => candidate.uiBlock?.blockId === `block-${late.id}`);
+    assert.equal(saved?.uiBlock?.state.status, "answered");
+    assert.equal(saved?.uiBlock?.state.outcome, "Saved to Vault: LATE_TOKEN");
+
+    const stopped = ask("STOPPED_TOKEN", "turn-stopped", 60_000);
+    lateRegistry.cancelRequest(lateClient, stopped.id, true);
+    assert.equal(agentAnswer(lateClient.answers.get(stopped.id)).status, "waiting");
+    await submit(stopped.id, stopped.spec, NEW_VAULT_KEY);
+    const stoppedPath = join(root, "late-api-keys", ".vault", AGENT, "STOPPED_TOKEN");
+    assert.equal(await readFile(stoppedPath, "utf8"), NEW_VAULT_KEY);
+    assert.equal(lateAnswers.length, 2);
+    assert.ok(lateAnswers[1]?.text.endsWith(`\`${stoppedPath}\``));
+
+    const plain = apiKeyFormSpec({ name: "PLAIN_TOKEN", title: "Plain token", vault: true });
+    assert.ok(plain);
+    const plainId = nextRequest++;
+    lateRegistry.surfaceUiBlock(
+      lateClient,
+      { id: plainId, method: "item/tool/call", params: { threadId: THREAD, turnId: "turn-plain" } },
+      { blockId: `block-${plainId}`, spec: plain, apiKey: { name: "PLAIN_TOKEN", vault: true } },
+    );
+    lateRegistry.cancelRequest(lateClient, plainId);
+    assert.equal(agentAnswer(lateClient.answers.get(plainId)).status, "expired");
+
+    for (const entry of lateAnswers)
+      for (const value of [VAULT_KEY, NEW_VAULT_KEY])
+        assert.ok(!entry.text.includes(value), "the key is in a late answer");
+    for (const raw of lateClient.answers.values())
+      for (const value of [VAULT_KEY, NEW_VAULT_KEY]) assert.ok(!raw.includes(value), "the key is in a result");
+    return { lateAnswers: lateAnswers.length };
   });
 
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, steps }, null, 2)}\n`);

@@ -3,6 +3,7 @@ import { defineMessages } from "../../../message";
 export const messages = defineMessages("error.auth", {
   "error.auth.serviceUnavailable":
     "OpenBot could not reach the account service. Check that the API is running, then try again.",
+  "error.auth.sessionTimeout": "OpenBot did not answer in time. Check your internet connection, then try again.",
   "error.auth.networkBlocked":
     "A firewall or proxy on this network blocked OpenBot from reaching {host}. Ask your network administrator to allow {host}, then try again.",
   "error.auth.signInFirst": "Sign in to OpenBot first.",
@@ -18,7 +19,9 @@ export const messages = defineMessages("error.auth", {
   "error.auth.serviceStatus": "The account service returned an error ({status}). Try again later.",
   "error.auth.invalidHostedServer": "The account service returned an invalid hosted server.",
   "error.auth.invalidServerClaim": "The account service returned an invalid server claim.",
+  "error.auth.invalidAccountDeletion": "The account service returned an invalid account deletion status.",
   "error.auth.codeNotSent": "OpenBot could not send the sign-in code.",
+  "error.auth.emailUndeliverable": "Email to this address bounced. Check the address or use another email.",
   "error.auth.deliveryTimeout":
     "OpenBot could not confirm delivery in time. The code may still arrive; check delivery before sending again.",
   "error.auth.deliveryInterrupted":

@@ -3,10 +3,13 @@ import {
   type AgentApproval,
   type AgentEvent,
   type BrowserTakeoverRequest,
+  type CreditsHoldAction,
   channelBrowserAgent,
 } from "@openbot/contracts/ipc";
+import { channelLimitWaits } from "@openbot/team-client/channel-limit-waits";
 import type { AgentMessage } from "@openbot/ui/data";
 import { unloadedHistory } from "@openbot/ui/features/conversation/ChatScrollRail";
+import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo } from "solid-js";
 import { agentMessagesEqual } from "../../app-message-projection";
@@ -18,10 +21,12 @@ import type {
   SendMessageResult,
 } from "../conversation/conversation-types";
 import { readerCanDeleteMessage } from "../conversation/message-delete-access";
+import { speechReading } from "../speech/speech-playback";
 import {
   ChannelAboveComposer,
   ChannelEmptyState,
   ChannelHeaderTitle,
+  ChannelMessageWaits,
   type ChannelRoutineHost,
   ChannelSettingsPane,
 } from "./ChannelConversationParts";
@@ -34,6 +39,7 @@ import {
   channelWorkers,
   channelWorkingTurns,
   firstUnreadChannelMessageId,
+  laterSentChannelMessageId,
   liveChannelPrompt,
   sentChannelMessageId,
   waitingChannelPrompt,
@@ -49,11 +55,13 @@ export interface ChannelConversationEnvironment {
   takeovers: () => readonly BrowserTakeoverRequest[];
   prompts: () => readonly Extract<AgentEvent, { type: "prompt" }>[];
   pausedAgentIds: () => ReadonlySet<string>;
+  usageLimits?: () => Readonly<Record<string, number | null>>;
+  usageLimitCardAgentId?: () => string | undefined;
 }
 
 export function createChannelConversation(env: ChannelConversationEnvironment) {
   const channels = useChannels();
-  const { t, errorDetails } = useText();
+  const { t, errorDetails, sourceText } = useText();
   const channelId = env.channelId;
   const page = () => {
     const current = channels.state.page;
@@ -63,6 +71,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   const threads = () => summary()?.threads;
   const readOnly = () => page()?.channel.archived === true;
   const memberThreadIds = createMemo(() => new Set(threads()?.map((thread) => thread.threadId)));
+  const memberAgentIds = createMemo(() => new Set(page()?.channel.members.map((member) => member.agentId)));
   const browserOwner = createMemo(() => {
     const channel = page()?.channel;
     const allowed = channel ? channelBrowserAgent(channel) : false;
@@ -82,6 +91,14 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   };
 
   const entries = createMemo(() => page()?.messages.filter(channelMessageHasContent) ?? []);
+  const limitWaits = createMemo(() => {
+    const current = page();
+    if (!current) return [];
+    const cardAgentId = env.usageLimitCardAgentId?.();
+    return channelLimitWaits(current, new Map(Object.entries(env.usageLimits?.() ?? {}))).filter(
+      (wait) => wait.agentId !== cardAgentId,
+    );
+  });
 
   let rowsById = new Map<string, AgentMessage>();
   let drawn = false;
@@ -91,7 +108,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     const current = page();
     if (!current) return [];
     const next = new Map<string, AgentMessage>();
-    const mappedRows = channelConversationRows(entries(), current.tasks);
+    const mappedRows = channelConversationRows(entries(), current.tasks, sourceText);
     const lastKnown = mappedRows.findLastIndex((mapped) => rowsById.has(mapped.id));
     const rows = mappedRows.map((mapped, index) => {
       const known = rowsById.get(mapped.id);
@@ -144,6 +161,19 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     const current = page();
     return current ? activeChannelRuns(current) : [];
   });
+  const replyView = createMemo(() => ({ messages: page()?.messages ?? [], tasks: page()?.tasks ?? [] }));
+  const voiceAgent = createMemo(() => {
+    const current = page();
+    if (!current) return undefined;
+    const readingId = speechReading()?.messageId;
+    const reader = readingId
+      ? current.messages.find((entry) => entry.id === readingId && entry.author.kind === "agent")?.author.id
+      : undefined;
+    const running = new Set(activeRuns());
+    const worker = current.tasks.findLast((task) => running.has(task.id) && task.ownerAgentId)?.ownerAgentId;
+    const speakerId = reader ?? worker ?? current.channel.leadAgentId ?? current.channel.members[0]?.agentId;
+    return channels.agents().find((agent) => agent.id === speakerId);
+  });
 
   let settingsNonce = 0;
   const settingsRequest = createMemo<AgentSettingsRequest | null>((previous) => {
@@ -165,8 +195,10 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     _target?: unknown,
     clientMessageId?: string,
   ): Promise<SendMessageResult> {
-    if (!env.connectionReady() || readOnly()) return { error: t("channel.error.action") };
-    const sequenceBefore = page()?.throughSequence ?? 0;
+    if (!env.connectionReady()) return { error: t("error.kind.network") };
+    if (readOnly()) return { error: t("error.backend.channelArchived") };
+    const baseline = page()?.throughSequence ?? null;
+    const sequenceBefore = baseline ?? 0;
     const mention = leadingAddress(body).mentions[0];
     try {
       const after = await channels.send({
@@ -178,10 +210,14 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         replyToMessageId,
         attachmentDraftIds,
       });
-      const messageId = sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender);
-      return messageId ? { messageId } : { error: t("channel.error.action") };
+      const messageId =
+        sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender) ??
+        (await channels.laterSentMessage(channelId, (page) =>
+          laterSentChannelMessageId(page, baseline, body, env.isOwnSender),
+        ));
+      return messageId ? { messageId } : { unconfirmed: true };
     } catch (error) {
-      const details = errorDetails(error, t("channel.error.action"));
+      const details = errorDetails(error, t("chat.errorStatus.send"));
       return { error: details.message, reference: details.reference };
     }
   }
@@ -218,6 +254,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
 
   const source: ConversationChannelSource = {
     id: channelId,
+    loading: () => channels.state.selectedId === channelId && channels.state.loading,
     name: () => page()?.channel.name ?? summary()?.name ?? "",
     readOnly,
     ownMessage: ownRow,
@@ -237,6 +274,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         : [];
     },
     memberThreadIds,
+    memberAgentIds,
     browserOwner,
     workingTurns,
     interactionAgentName: () => {
@@ -261,6 +299,8 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
           rowStopping = false;
         });
     },
+    replyView,
+    voiceAgent,
     HeaderTitle: (props) => <ChannelHeaderTitle channelId={channelId} onOpenSettings={props.onOpenSettings} />,
     SettingsPane: (props) => (
       <ChannelSettingsPane
@@ -271,7 +311,15 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         onClose={props.onClose}
       />
     ),
-    AboveComposer: () => <ChannelAboveComposer channelId={channelId} />,
+    AboveComposer: () => <ChannelAboveComposer channelId={channelId} limitWaits={limitWaits} />,
+    MessageStatus: (props) => (
+      <ChannelMessageWaits
+        channelId={channelId}
+        messageId={props.messageId}
+        readOnly={readOnly}
+        limitWaits={limitWaits}
+      />
+    ),
     EmptyState: () => <ChannelEmptyState channelId={channelId} />,
   };
 
@@ -289,7 +337,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     hasOlder: () => Boolean(page()?.olderCursor),
     unloadedHistory: () => unloadedHistory(page()),
     mentionAgents: () => {
-      const members = new Set(page()?.channel.members.map((member) => member.agentId));
+      const members = memberAgentIds();
       return channels.agents().filter((agent) => members.has(agent.id));
     },
     activeTurnId: () => activeRuns()[0] ?? null,
@@ -319,6 +367,29 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
       const requestId = approval()?.requestId;
       if (requestId === undefined) return Promise.resolve(false);
       return respond(() => channels.port().agent.respondToApproval({ requestId, decision }));
+    },
+    mediaApproval: {
+      read: (item) => {
+        const read = channels.port().agent.readMediaApproval;
+        return read
+          ? read({ agentId: item.agentId, requestId: item.requestId })
+          : Promise.resolve({ media: null, hold: null });
+      },
+      allow: (item, choice) => {
+        const respondToMedia = channels.port().agent.respondToMediaApproval;
+        if (!respondToMedia) return Promise.resolve(false);
+        return respond(() => respondToMedia({ agentId: item.agentId, requestId: item.requestId, choice }));
+      },
+    } satisfies MediaApprovalControls,
+    creditsHold: {
+      respond: (item: AgentApproval, action: CreditsHoldAction) => {
+        const respondToHold = channels.port().agent.respondToCreditsHold;
+        if (!respondToHold) return Promise.resolve(null);
+        return respondToHold({ agentId: item.agentId, requestId: item.requestId, action });
+      },
+      setMuted: async (muted: boolean) => {
+        await channels.port().agent.setCreditsAskMuted?.({ muted });
+      },
     },
     onRespondToBrowserTakeover: (decision: "complete" | "cancel") => {
       const requestId = browserTakeover()?.requestId;

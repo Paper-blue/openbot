@@ -102,6 +102,8 @@ export const messages = {
   "marketplace.app.attention": "Dikkat gerekiyor",
   "marketplace.app.partialTitle": "{name} tamamlanmadı",
   "marketplace.app.partialDescription": "Bazı uygulamaları veya becerileri yüklü değil. Yeniden bağlan bunları yükler.",
+  "marketplace.app.pausedTitle": "{name} kapalı",
+  "marketplace.app.pausedDescription": "Ajanlar {name} araçlarını almıyor. Yeniden bağlan onu açar.",
   "marketplace.app.notConnected": "Bağlı değil",
   "marketplace.app.paused": "Duraklatıldı",
   "marketplace.app.custom": "MCP sunucusu",
@@ -113,8 +115,51 @@ export const messages = {
   "marketplace.app.whatsappTagline": "WhatsApp'ta kendi sohbetiniz ve izin verdiğiniz kişiler",
   "marketplace.app.bitwardenTagline": "Paylaşılan bir klasördeki oturum bilgileriyle sitelerde oturum açın",
   "marketplace.app.protonPassTagline": "Paylaşılan bir kasadaki oturum bilgileriyle sitelerde oturum açın",
+  "marketplace.xApp.title": "X",
+  "marketplace.xApp.tagline": "X'te bir gönderiyi @openbot_ ile yanıtlayın, işi bir ajan yapsın",
+  "marketplace.xApp.description":
+    "X, bu sunucuya yine X adlı bir ajan ekler. X'te herhangi bir gönderiyi yanıtlayın ve ne istediğinizi yazarak @openbot_ hesabını etiketleyin: özetleme, çeviri, yanıt taslağı, not kaydetme veya hatırlatıcı kurma. Chrome için OpenBot uzantısı gönderiyi okur ve X ajanına gönderir; X de yanıtınızı her zamanki gibi yayınlar. Yanıt, OpenBot'taki X sohbetinde bekler. X ajanı X'te asla gönderi paylaşmaz, beğenmez, takip etmez veya mesaj göndermez.",
+  "marketplace.xApp.developer": "OpenBot",
+  "marketplace.xApp.notSetUp": "Ayarlanmadı",
+  "marketplace.xApp.setUp": "Ayarla",
+  "marketplace.xApp.howTitle": "Nasıl çalışır",
+  "marketplace.xApp.howReplyTitle": "X'te yanıtlayın.",
+  "marketplace.xApp.howReply":
+    "Herhangi bir gönderiyi yanıtlayın ve ne istediğinizi yazarak @openbot_ hesabını etiketleyin, örneğin “@openbot_ bunu özetle”.",
+  "marketplace.xApp.howSendTitle": "Uzantı gönderir.",
+  "marketplace.xApp.howSend":
+    "Chrome için OpenBot, gönderiyi ve üstündeki gönderileri okur ve X ajanına gönderir. X, yanıtınızı her zamanki gibi yayınlar.",
+  "marketplace.xApp.howWorkTitle": "İşi X yapar.",
+  "marketplace.xApp.howWork": "Yanıt, OpenBot'taki X sohbetinde bekler. X'te OpenBot'tan hiçbir şey görünmez.",
+  "marketplace.xApp.agentTitle": "Ajan",
+  "marketplace.xApp.agentDescription": "X, X'ten gönderdiğiniz her gönderiyi kendi sohbetinde yanıtlar.",
+  "marketplace.xApp.extensionTitle": "Chrome'da",
+  "marketplace.xApp.extensionDescription": "X yalnızca Chrome için OpenBot uzantısıyla çalışır.",
+  "marketplace.xApp.extensionName": "Chrome için OpenBot",
+  "marketplace.xApp.extensionNote":
+    "Yan panelini açın ve bu sunucuda oturum açın. Bir gönderiyi yalnızca @openbot_ ile yanıtladığınızda okur.",
+  "marketplace.xApp.getExtension": "Uzantıyı edinin",
+  "marketplace.xApp.stepExtension": "Uzantı",
+  "marketplace.xApp.stepAgent": "Ajan",
+  "marketplace.xApp.next": "İleri",
+  "marketplace.xApp.extensionStepTitle": "OpenBot'u Chrome'a ekleyin",
+  "marketplace.xApp.extensionStepDescription":
+    "Uzantı, @openbot_ ile yanıtladığınızda X'teki gönderiyi okur ve bu sunucuya gönderir.",
+  "marketplace.xApp.extensionStepStore": "Chrome Web Store'da OpenBot sayfasını açın",
+  "marketplace.xApp.extensionStepAdd": "“Chrome'a ekle” düğmesini tıklayın",
+  "marketplace.xApp.extensionStepSignIn": "OpenBot yan panelini açın ve bu sunucuda oturum açın",
+  "marketplace.xApp.agentStepTitle": "X ajanını ekleyin",
+  "marketplace.xApp.agentStepDescription": "X, X'ten gönderdiğiniz gönderileri alır. OpenBot onu bu sunucuya ekler.",
+  "marketplace.xApp.agentDoesReceive": "X'te @openbot_ ile yanıtladığınız her gönderiyi alır",
+  "marketplace.xApp.agentDoesWork": "Özetler, çevirir, yanıt taslakları yazar, not kaydeder ve hatırlatıcı kurar",
+  "marketplace.xApp.agentDoesNoPost": "X'te asla paylaşım yapmaz: yanıt kendi sohbetinde bekler",
+  "marketplace.xApp.addAgent": "Ajan ekle",
+  "marketplace.xApp.doneTitle": "X hazır",
+  "marketplace.xApp.doneDescription":
+    "X'te bir gönderiyi yanıtlayın ve @openbot_ hesabını etiketleyin. Yanıt X sohbetinde bekler.",
   "marketplace.app.onePasswordCategory": "Oturum açma ve kimlik bilgisi yönetimi",
   "marketplace.app.yourApps": "Uygulamalarınız",
+  "marketplace.app.off": "Kapalı",
   "marketplace.app.addCustom": "Özel ekle",
   "marketplace.app.server": "Sunucu",
   "marketplace.app.command": "Komut",
@@ -451,7 +496,7 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "Bu çekme isteğinin özetini ekip kanalımıza gönder.",
   "marketplace.plugin.composio.prompt.apps": "Composio üzerinden hangi uygulamaları ve eylemleri kullanabilirsin?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Composio hesabınızda, Settings > Sessions & API Key altında bulabilirsiniz.",
+    "ck_ ile başlayan Composio Connect anahtarını kullanın. Composio hesabınızda, Settings > Sessions & API Key altında bulabilirsiniz. ak_ ile başlayan bir proje anahtarı burada çalışmaz, çünkü kendi oturum adresine ihtiyaç duyar.",
   "marketplace.plugin.neon.tagline": "Postgres projeleri, dalları ve geçişleri",
   "marketplace.plugin.neon.description":
     "Neon, ajanların projeleri ve dalları listelemesine, SQL çalıştırmasına, tablo şemalarını okumasına, şema değişikliklerini geçici bir dalda test etmesine, yavaş sorguları bulmasına ve Neon belgelerinde arama yapmasına olanak tanır. Her kullanıcı tarayıcı üzerinden kendi Neon hesabında oturum açar ve yetki verirken salt okunur erişimi seçebilir. Tam erişimle ajanlar verileri değiştiren veya silen SQL çalıştırabilir; dalları, veritabanlarını ve projeleri oluşturabilir, sıfırlayabilir veya silebilir. Neon, MCP sunucusunu üretim veritabanları için değil, geliştirme ve test için önerir.",
@@ -526,6 +571,58 @@ export const messages = {
   "marketplace.plugin.trello.prompt.myCards": "Bana hangi Trello kartları atanmış?",
   "marketplace.plugin.trello.prompt.board": "Trello panomda devam eden işleri özetle.",
   "marketplace.plugin.trello.prompt.newCards": "Bu yapılacak maddeleri Trello panoma kart olarak ekle.",
+  "marketplace.plugin.gmail.tagline": "E-posta arama, taslaklar ve etiketler",
+  "marketplace.plugin.gmail.description":
+    "Gmail ile ajanlar e-posta ileti dizilerini ve iletileri arayıp okur, taslak yazar, etiket ekler ve kaldırır, etiket oluşturur, e-postaları çöp kutusuna taşır ve geri alır, e-postaları spam olarak işaretler. Ajanlar e-postayı yalnızca onayla gönderir: bir taslak yazarlar, OpenBot alıcıları, konuyu ve metni gösterir, e-posta da yalnızca sunucu sahibi veya bir yönetici Gönder'e bastığında gider. Ajanlar e-postaları kalıcı olarak silemez. Bu, Google'ın Gmail için resmî MCP sunucusudur ve Developer Preview aşamasındadır. Her kullanıcı tarayıcıda kendi Google hesabına giriş yapar ve Google'ın onay ekranında erişime izin verir. OpenBot'un kendi Google giriş uygulaması olduğu için kullanıcının Google Cloud'da bir şey ayarlaması gerekmez. Başka bir kişiden gelen bir e-posta ajana yönelik talimatlar içerebilir, bu yüzden ajanın güvenilmeyen bir e-postayı okuduktan sonra ne yaptığını kontrol edin.",
+  "marketplace.plugin.gmail.app":
+    "E-posta arama, taslaklar, etiketler ve çöp kutusu, tarayıcıda giriş yapılan Google Gmail MCP sunucusu üzerinden.",
+  "marketplace.plugin.gmail.prompt.unread": "Bugünkü okunmamış e-postalarımı özetle.",
+  "marketplace.plugin.gmail.prompt.thread":
+    "Bu haftaki okunmamış bültenlere Bültenler etiketini ekle ve onları çöp kutusuna taşı.",
+  "marketplace.plugin.gmail.prompt.draft": "Yöneticimden gelen en son e-postaya bir yanıt taslağı yaz.",
+  "marketplace.plugin.googleDrive.tagline": "Dosya arama, okuma ve ekleme",
+  "marketplace.plugin.googleDrive.description":
+    "Google Drive ile ajanlar dosya arar, son dosyaları listeler, dosya içeriğini ve ayrıntılarını okur, bir dosyaya kimin erişimi olduğunu görür, dosya oluşturur ve kopyalar. Ajanlar kullanıcının açabildiği tüm dosyaları okuyabilir. Dosya oluşturabilir ve okuyabildikleri her dosyayı kopyalayabilirler. Google'ın Drive sunucusunda bir dosyayı değiştiren, taşıyan veya silen bir araç yoktur. Bu, Google'ın Google Drive için resmî MCP sunucusudur ve Developer Preview aşamasındadır. Her kullanıcı tarayıcıda kendi Google hesabına giriş yapar ve Google'ın onay ekranında erişime izin verir. OpenBot'un kendi Google giriş uygulaması olduğu için kullanıcının Google Cloud'da bir şey ayarlaması gerekmez. Başka bir kişiden gelen bir dosya ajana yönelik talimatlar içerebilir, bu yüzden ajanın güvenilmeyen bir dosyayı okuduktan sonra ne yaptığını kontrol edin.",
+  "marketplace.plugin.googleDrive.app":
+    "Dosya arama, okuma ve dosya oluşturma, tarayıcıda giriş yapılan Google Drive MCP sunucusu üzerinden.",
+  "marketplace.plugin.googleDrive.prompt.find": "Google Drive'ımdaki pazarlama planını bul ve özetle.",
+  "marketplace.plugin.googleDrive.prompt.recent": "Google Drive'da en son kullandığım dosyaları listele.",
+  "marketplace.plugin.googleDrive.prompt.access":
+    "Google Drive'ımdaki bütçe dosyasının gelecek yıl için bir kopyasını oluştur.",
+  "marketplace.plugin.googleDocs.tagline": "Belgeleri okuma ve düzenleme",
+  "marketplace.plugin.googleDocs.description":
+    "Google Docs ile ajanlar belgeleri okur ve içeriklerini değiştirir. Ajanlar kullanıcının açabildiği tüm belgeleri okuyabilir ve kullanıcının düzenleyebildiği belgeleri düzenleyebilir. Bu, Google'ın Google Docs için resmî MCP sunucusudur ve Developer Preview aşamasındadır. Her kullanıcı tarayıcıda kendi Google hesabına giriş yapar ve Google'ın onay ekranında erişime izin verir. OpenBot'un kendi Google giriş uygulaması olduğu için kullanıcının Google Cloud'da bir şey ayarlaması gerekmez. Başka bir kişiden gelen bir belge ajana yönelik talimatlar içerebilir, bu yüzden ajanın güvenilmeyen bir belgeyi okuduktan sonra ne yaptığını kontrol edin.",
+  "marketplace.plugin.googleDocs.app":
+    "Belge okuma ve düzenleme, tarayıcıda giriş yapılan Google Docs MCP sunucusu üzerinden.",
+  "marketplace.plugin.googleDocs.prompt.summarize": "Lansman planı belgemdeki açık soruları özetle.",
+  "marketplace.plugin.googleDocs.prompt.edit": "Toplantı notları belgemin en üstüne kısa bir özet ekle.",
+  "marketplace.plugin.googleDocs.prompt.review": "Proje teklifi belgemdeki anlaşılması zor cümleleri bul.",
+  "marketplace.plugin.googleSheets.tagline": "E-tabloları okuma ve güncelleme",
+  "marketplace.plugin.googleSheets.description":
+    "Google Sheets ile ajanlar e-tabloları ve hücre değerlerini okur, değer ve formül yazar, satır ve sütun ekler ve e-tabloları değiştirir. Ajanlar kullanıcının açabildiği tüm e-tabloları okuyabilir ve kullanıcının düzenleyebildiği e-tabloları değiştirebilir. Bu, Google'ın Google Sheets için resmî MCP sunucusudur ve Developer Preview aşamasındadır. Her kullanıcı tarayıcıda kendi Google hesabına giriş yapar ve Google'ın onay ekranında erişime izin verir. OpenBot'un kendi Google giriş uygulaması olduğu için kullanıcının Google Cloud'da bir şey ayarlaması gerekmez. Başka bir kişiden gelen bir e-tablo ajana yönelik talimatlar içerebilir, bu yüzden ajanın güvenilmeyen bir e-tabloyu okuduktan sonra ne yaptığını kontrol edin.",
+  "marketplace.plugin.googleSheets.app":
+    "E-tablo değerleri, formüller ve güncellemeler, tarayıcıda giriş yapılan Google Sheets MCP sunucusu üzerinden.",
+  "marketplace.plugin.googleSheets.prompt.summarize": "Bütçe e-tablomdaki toplamları özetle.",
+  "marketplace.plugin.googleSheets.prompt.addRows": "Bu harcamaları harcamalar e-tabloma yeni satırlar olarak ekle.",
+  "marketplace.plugin.googleSheets.prompt.formula": "Satış e-tabloma her satırın toplamını gösteren bir sütun ekle.",
+  "marketplace.plugin.googleSlides.tagline": "Sunumları okuma ve düzenleme",
+  "marketplace.plugin.googleSlides.description":
+    "Google Slides, ajanların sunumları, slaytları ve slayt küçük resimlerini okumasını ve bir sunumun içeriğini değiştirmesini sağlar: slayt, metin, şekil ve görsel ekleyebilir, değiştirebilir ve silebilirler. Ajanlar, kullanıcının açabildiği tüm sunumları okuyabilir ve kullanıcının düzenleyebildiği sunumları düzenleyebilir. Google'ın Slides sunucusunda sunum oluşturan veya silen bir araç yoktur. Bu, Google'ın Google Slides için resmi MCP sunucusudur ve Developer Preview aşamasındadır. Her kullanıcı tarayıcıda kendi Google hesabında oturum açar ve Google'ın izin sayfasında erişimi onaylar. OpenBot'un kendi Google oturum açma uygulaması vardır, bu yüzden kullanıcının Google Cloud'u ayarlaması gerekmez. Başka birinden gelen bir sunum ajan için talimatlar içerebilir, bu nedenle güvenilmeyen bir sunumu okuduktan sonra ajanın ne yaptığını kontrol edin.",
+  "marketplace.plugin.googleSlides.app":
+    "Google'ın Slides MCP sunucusuyla, tarayıcıda oturum açarak sunum okuma ve düzenleme.",
+  "marketplace.plugin.googleSlides.prompt.summary": "Üç aylık değerlendirme sunumumu slayt slayt özetle.",
+  "marketplace.plugin.googleSlides.prompt.agenda":
+    "Ekip toplantısı sunumumda başlık slaytından sonra bir gündem slaytı ekle.",
+  "marketplace.plugin.googleSlides.prompt.typos": "Ürün lansmanı sunumumdaki yazım hatalarını bul ve düzelt.",
+  "marketplace.plugin.googleCalendar.tagline": "Etkinlikler, takvimler ve boş zaman",
+  "marketplace.plugin.googleCalendar.description":
+    "Google Calendar ile ajanlar takvimleri listeler, etkinlikleri okuyup arar, kişilerin boş olduğu zamanları bulur, etkinlik oluşturur, değiştirir ve siler, davetlere yanıt verir. Bu, Google'ın Google Calendar için resmî MCP sunucusudur ve Developer Preview aşamasındadır. Her kullanıcı tarayıcıda kendi Google hesabına giriş yapar ve Google'ın onay ekranında erişime izin verir. OpenBot'un kendi Google giriş uygulaması olduğu için kullanıcının Google Cloud'da bir şey ayarlaması gerekmez. Başka bir kişiden gelen bir etkinlik ajana yönelik talimatlar içerebilir, bu yüzden ajanın güvenilmeyen bir etkinliği okuduktan sonra ne yaptığını kontrol edin.",
+  "marketplace.plugin.googleCalendar.app":
+    "Takvimler, etkinlikler ve boş zaman, tarayıcıda giriş yapılan Google Calendar MCP sunucusu üzerinden.",
+  "marketplace.plugin.googleCalendar.prompt.today": "Bugün Google Calendar'ımda neler var?",
+  "marketplace.plugin.googleCalendar.prompt.week": "Bu haftaki toplantılarımı özetle.",
+  "marketplace.plugin.googleCalendar.prompt.freeTime":
+    "Gelecek hafta boş bir saat bul ve takvimime Alex ile bir toplantı ekle.",
   "marketplace.plugin.clickup.tagline": "Görevler, belgeler ve ekip güncellemeleri",
   "marketplace.plugin.clickup.description":
     "ClickUp, ajanların görevlerde, belgelerde, yorumlarda ve sohbetlerde arama yapmasını, görev, liste ve belge oluşturup güncellemesini, yorum eklemesini, sohbet mesajı göndermesini ve süre kaydetmesini sağlar. Her kullanıcı tarayıcıdan kendi ClickUp hesabında oturum açar. Ajanlar kullanıcıyla aynı izinlere sahip olur. Görevleri çöp kutusuna taşıyabilir ve yorumları silebilirler.",
@@ -639,6 +736,25 @@ export const messages = {
   "marketplace.skills.dialog.full": "Beceri sınırına ulaşıldı",
   "marketplace.skills.dialog.unread": "Beceriler okunamadı",
   "marketplace.skills.local.gone": "Şu anda hiçbir ajanda bu beceri yok.",
+  "marketplace.skills.library.deleteTitle": "Kitaplıktan sil",
+  "marketplace.skills.library.deleteDescription":
+    "Bu beceriyi beceri kitaplığından siler. Ona sahip ajanlar da onu kaybeder.",
+  "marketplace.skills.library.confirmTitle": '"{name}" silinsin mi?',
+  "marketplace.skills.library.confirmDescription": "Bu, beceriyi beceri kitaplığından siler. Geri alınamaz.",
+  "marketplace.skills.library.confirm": "Beceriyi sil",
+  "marketplace.skills.library.removedFrom": { one: "{count} ajandan kaldırılır", other: "{count} ajandan kaldırılır" },
+  "marketplace.skills.library.unused": "Hiçbir ajanda değil",
+  "marketplace.skills.library.selectAll": "Tümünü seç",
+  "marketplace.skills.library.deleteCount": { one: "{count} sil", other: "{count} sil" },
+  "marketplace.skills.library.select": "{name} seç",
+  "marketplace.skills.library.toDelete": "Silinecek beceriler",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "{count} beceri silinsin mi?",
+    other: "{count} beceri silinsin mi?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Hiçbir ajanda bu beceriler yok. Bu, onları beceri kitaplığından siler. Geri alınamaz.",
+  "marketplace.skills.library.confirmMany": { one: "{count} beceriyi sil", other: "{count} beceriyi sil" },
 
   "marketplace.notice.agentAdded": "{name} eklendi.",
   "marketplace.notice.agentUpdated": "{name} güncellendi.",
@@ -665,6 +781,7 @@ export const messages = {
   "marketplace.error.installOnHost":
     "{name} uygulamasını bu ajanları çalıştıran bilgisayara yükleyin: uygulaması tarayıcıda oturum açmayı gerektirir.",
   "marketplace.error.appInvalid": "{name} eklenemiyor: {reason}",
+  "marketplace.error.appNotConnected": "{name} bağlanamıyor: {reason}",
   "marketplace.error.uninstallNoServer": "Bir eklentiyi kaldırmak için yerel bir sunucu seçin.",
   "marketplace.error.uninstallPartial": "{name} uygulamasının bazı kısımları kaldırılamadı. {failures}",
   "marketplace.error.actionFailed": "Pazaryeri eylemi tamamlanamadı. Tekrar deneyin.",

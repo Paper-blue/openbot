@@ -110,11 +110,7 @@ function SignInButton({
         exiting={reduced ? undefined : LABEL_OUT}
         className="flex-row items-center gap-2"
       >
-        {busy ? (
-          <Spinner size="sm" color={textColor} />
-        ) : Icon ? (
-          <Icon size={20} color={textColor} strokeWidth={2} />
-        ) : null}
+        {busy ? <Spinner size="sm" color={textColor} /> : Icon ? <Icon size={20} color={textColor} /> : null}
         <Button.Label className="font-sans font-semibold" style={{ color: textColor, opacity: waiting ? 0.5 : 1 }}>
           {label}
         </Button.Label>
@@ -238,7 +234,7 @@ function HelpToggle({
           {t("mobile.auth.signIn.helpTitle")}
         </Typography.Paragraph>
         <Animated.View style={chevronStyle}>
-          <ChevronDown size={14} color={colors.muted} strokeWidth={2} />
+          <ChevronDown size={14} color={colors.muted} />
         </Animated.View>
       </Pressable>
       <Animated.View
@@ -257,6 +253,9 @@ function HelpToggle({
         </Typography.Paragraph>
         <Typography.Paragraph type="body-sm" color="muted">
           {t("mobile.auth.signIn.helpStep3")}
+        </Typography.Paragraph>
+        <Typography.Paragraph type="body-sm" color="muted" className="pt-1.5">
+          {t("mobile.auth.signIn.helpEmail")}
         </Typography.Paragraph>
       </Animated.View>
     </View>
@@ -357,6 +356,7 @@ export function EmailPane({
             ? "check"
             : "send";
   const inviteRejected = signIn.emailIssue?.code === "invalid_invite_code";
+  const suggestion = signIn.emailIssue?.code === "invalid_email" ? signIn.emailIssue.suggestion : undefined;
   const message = signIn.emailIssue
     ? { key: `email-${signIn.rejection}`, text: signIn.emailIssue.message, color: colors.danger }
     : usesCompanySignIn
@@ -402,6 +402,17 @@ export function EmailPane({
           />
         </View>
         <PaneMessage message={message} spinner={false} reduced={reduced} />
+        {suggestion ? (
+          <View className="flex-row">
+            <TextAction
+              label={t("mobile.auth.email.suggestion", { email: suggestion })}
+              labelKey="suggestion"
+              onPress={() => signIn.setEmail(suggestion)}
+              disabled={sending}
+              reduced={reduced}
+            />
+          </View>
+        ) : null}
       </PaneItem>
       <PaneItem index={3} motion={motion} className="mt-2">
         <SignInButton

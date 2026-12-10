@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,10 +71,23 @@ if (
 
 process.env.CCACHE_BASEDIR ??= repositoryRoot;
 process.env.CCACHE_NOHASHDIR ??= "true";
+if (spawnSync("ccache", ["--version"], { stdio: "ignore" }).status === 0) {
+  process.env.CMAKE_C_COMPILER_LAUNCHER ??= "ccache";
+  process.env.CMAKE_CXX_COMPILER_LAUNCHER ??= "ccache";
+}
+
+process.env.OPENBOT_KEEP_METRO_CACHE = "1";
 
 run("node", [expo, "prebuild", "--platform", "android", "--no-clean", "--no-install"]);
 
 const gradleProperties = join(mobileRoot, "android/gradle.properties");
+const expoDefaultJvmArgs = /^org\.gradle\.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m$/m;
+const releaseJvmArgs =
+  "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8";
+const properties = readFileSync(gradleProperties, "utf8");
+if (expoDefaultJvmArgs.test(properties)) {
+  writeFileSync(gradleProperties, properties.replace(expoDefaultJvmArgs, releaseJvmArgs));
+}
 if (!/^org\.gradle\.caching=/m.test(readFileSync(gradleProperties, "utf8"))) {
   appendFileSync(gradleProperties, "\norg.gradle.caching=true\n");
 }

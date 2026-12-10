@@ -14,6 +14,7 @@ export interface FirstRunChoiceProps {
   onStartFree: () => void;
   onUsePlan: () => void;
   analytics: boolean;
+  analyticsAsked: boolean;
   onAnalyticsChange: (enabled: boolean) => void;
   onOpenTerms: () => void;
   onOpenPrivacy: () => void;
@@ -28,21 +29,7 @@ export function FirstRunChoice(props: FirstRunChoiceProps) {
   const planDetailId = createUniqueId();
   const freeDescribedBy = () => (props.reason ? `${freeDetailId} ${reasonId}` : freeDetailId);
   return (
-    <section class="first-run-choice" aria-labelledby="onboarding-title">
-      <div class="first-run-choice-team" aria-hidden="true">
-        <For each={props.team}>
-          {(member) => (
-            <AgentAvatar
-              seed={member.seed}
-              hue={member.hue}
-              motion="idle"
-              animationOffset={member.animationOffset}
-              followPointer
-              class="first-run-choice-avatar"
-            />
-          )}
-        </For>
-      </div>
+    <>
       <h1 id="onboarding-title" class="first-run-choice-title">
         {t("onboarding.choice.title")}
       </h1>
@@ -89,12 +76,14 @@ export function FirstRunChoice(props: FirstRunChoiceProps) {
           </span>
           <ChevronRight class="first-run-choice-row-chevron" aria-hidden="true" />
         </Button>
-        <AnalyticsConsentRow
-          checked={props.analytics}
-          disabled={props.disabled}
-          agents={props.team.slice(2, 5)}
-          onChange={(enabled) => props.onAnalyticsChange(enabled)}
-        />
+        <Show when={props.analyticsAsked}>
+          <AnalyticsConsentRow
+            checked={props.analytics}
+            disabled={props.disabled}
+            agents={props.team.slice(2, 5)}
+            onChange={(enabled) => props.onAnalyticsChange(enabled)}
+          />
+        </Show>
       </div>
       <ConsentNotice onOpenTerms={() => props.onOpenTerms()} onOpenPrivacy={() => props.onOpenPrivacy()} />
       <Show when={props.reason}>
@@ -104,6 +93,25 @@ export function FirstRunChoice(props: FirstRunChoiceProps) {
           </p>
         )}
       </Show>
-    </section>
+    </>
+  );
+}
+
+export function FirstRunTeam(props: { team: readonly OnboardingAvatarVariant[] }) {
+  return (
+    <div class="first-run-choice-team" aria-hidden="true">
+      <For each={props.team}>
+        {(member) => (
+          <AgentAvatar
+            seed={member.seed}
+            hue={member.hue}
+            motion="idle"
+            animationOffset={member.animationOffset}
+            followPointer
+            class="first-run-choice-avatar"
+          />
+        )}
+      </For>
+    </div>
   );
 }

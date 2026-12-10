@@ -8,6 +8,9 @@ export const messages = {
   "preview.panel.openExternally": "Dosyayı harici uygulamada aç",
   "preview.panel.download": "Dosyayı indir",
   "preview.panel.reveal": "Dosyayı Finder'da göster",
+  "preview.panel.transfer.title": "Sunucudan indiriliyor",
+  "preview.panel.transfer.speed": "{size}/sn",
+  "preview.panel.transfer.timeLeft": "{time} kaldı",
   "preview.panel.close": "Dosya önizlemesini kapat",
   "preview.panel.back": "Geri",
   "preview.panel.rawMarkdown": "Markdown kaynağını göster",
@@ -23,5 +26,10 @@ export const messages = {
   "preview.tooLarge.title": "Dosya önizleme için çok büyük",
   "preview.tooLarge.description": "Önizleme 100 MB'a kadar çalışır. Bu dosyayı varsayılan uygulamasında açabilirsiniz.",
   "preview.spreadsheet.readFailed": "Bu elektronik tablo okunamadı.",
+  "preview.spreadsheet.tooLarge":
+    "Bu elektronik tablo önizleme için çok büyük. Tamamını görmek için dosyayı açın veya indirin.",
   "preview.spreadsheet.truncated": "Önizleme ilk {rows} satır ve {columns} sütunla sınırlandırıldı.",
+  "preview.document.readFailed": "Bu belge okunamadı.",
+  "preview.document.empty": "Bu belgede gösterilecek metin yok.",
+  "preview.document.truncated": "Önizleme belgenin ilk bölümüyle sınırlandırıldı.",
 } as const satisfies PartialTranslation<typeof source>;

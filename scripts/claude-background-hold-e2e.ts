@@ -13,6 +13,7 @@ import type { HostMemory, HostMemoryLevel } from "../src/backend/host-memory";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-background-hold-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-background-hold-"));
@@ -154,6 +155,10 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
 
   canReleaseProcess = () => this.#real.canReleaseProcess();
 
+  holdsBackgroundWork(threadId: string) {
+    return this.#real.holdsBackgroundWork(threadId);
+  }
+
   releaseThread(externalThreadId: string) {
     return this.#real.releaseThread(externalThreadId);
   }
@@ -226,6 +231,7 @@ const report: { steps: Step[]; resumedSession?: string; passed: boolean; error?:
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   userControlTabFor: () => null,
@@ -266,8 +272,7 @@ interface ProcessEntry {
 }
 function entries(): ProcessEntry[] {
   try {
-    return readFileSync(processLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(processLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {
@@ -334,6 +339,12 @@ try {
   await runCauseEffect(standIn.releaseIdleThreads());
   step("the background task holds the process", () => {
     assert.deepEqual(live(), [first.pid], "The idle release must not close a thread with background work.");
+  });
+
+  await runCauseEffect(agents.refreshAllAgentRuntimes("after-background-work"));
+  step("an added MCP server waits for the background work", () => {
+    assert.deepEqual(live(), [first.pid], "An MCP addition must not close a thread with background work (#15198).");
+    assert.equal(standIn.canReleaseProcess(), false, "The client must still hold the background work.");
   });
 
   sample("ok");

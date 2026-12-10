@@ -11,14 +11,17 @@ import { SetupReadError } from "./features/onboarding/SetupReadError";
 import { useSetupProviderProps } from "./features/onboarding/setup-provider-props";
 import { useServerScope } from "./features/servers/server-scope";
 import { useServerSelection } from "./features/servers/server-selection";
+import { useServers } from "./features/servers/servers-context";
 import { useSettings } from "./features/settings/settings-context";
 import { useUpdates } from "./features/updates/updates-context";
 import { WhatsNewOverlay } from "./features/updates/WhatsNewOverlay";
 import { QuitShortcutHint } from "./features/window/QuitShortcutHint";
+import { startsAfterRestart } from "./features/window/restarted-start";
 import { useI18n } from "./i18n-context";
 import { AccountLogin, FirstRunFlow, InitialSetup, LanguageStep } from "./lazy-views";
 import { usePlatform } from "./platform";
 import { reportWorkspaceReady } from "./renderer-timing";
+import { startupLoadingScene } from "./startup-animation-preference";
 import { WorkspaceShell } from "./WorkspaceShell";
 
 let startupSplashPlayed = false;
@@ -42,14 +45,24 @@ export function AppAccessGate() {
   const setupProviders = useSetupProviderProps();
   const detection = useProviderDetection();
   const settings = useSettings();
-  const { joinRemoteDuringSetup } = useServerSelection();
+  const { joinRemoteDuringSetup, openServerDuringSetup } = useServerSelection();
+  const { servers } = useServers();
+  const accountServers = createMemo(() =>
+    servers().filter((server) => server.kind === "remote" && server.thisComputer !== true),
+  );
   const updates = useUpdates();
   const [requiredUpdateDismissed, setRequiredUpdateDismissed] = createSignal(false);
   const updateRequired = () => updates.status().requiredVersion !== undefined && !requiredUpdateDismissed();
   const languageLoaded = createMemo<boolean>((was) => was === true || i18n.ready());
   const started = () => setup.setupLoaded() && platform.appInfo() !== null && languageLoaded();
-  const [splashShown, setSplashShown] = createSignal(!platform.landingPreview);
-  const splashPlaysThrough = !startupSplashPlayed && platform.chatWindow === null;
+  const splashShownAtMount = !platform.landingPreview && !startsAfterRestart();
+  if (!splashShownAtMount) startupSplashPlayed = true;
+  const [splashShown, setSplashShown] = createSignal(splashShownAtMount);
+  const splashExit = () => {
+    if (platform.secondaryWindow) return undefined;
+    if (startupSplashPlayed) return "fade";
+    return setup.setupState()?.completed === true ? "holdThenFade" : "playToEnd";
+  };
   const [splashOpen, setSplashOpen] = createSignal(false);
   const splashMoving = () => splashShown() && !splashOpen();
   const [workspaceReady, setWorkspaceReady] = createSignal(false);
@@ -70,7 +83,7 @@ export function AppAccessGate() {
     if (ready) performance.mark("openbot:app-started");
   });
   createEffect(workspaceReady, (ready) => {
-    if (ready && platform.chatWindow === null) reportWorkspaceReady();
+    if (ready && !platform.secondaryWindow) reportWorkspaceReady();
   });
 
   return (
@@ -149,6 +162,8 @@ export function AppAccessGate() {
                             }
                             onProviderStepShown={detection.scanOnce}
                             logoVariant={platform.appInfo()?.variant ?? "production"}
+                            existingServers={accountServers()}
+                            onOpenServer={openServerDuringSetup}
                           />
                         </Loading>
                       }
@@ -184,7 +199,7 @@ export function AppAccessGate() {
       </Show>
       <WhatsNewOverlay
         ready={
-          !platform.chatWindow &&
+          !platform.secondaryWindow &&
           !updateRequired() &&
           !splashShown() &&
           !!auth.visibleSignedInAccount() &&
@@ -195,8 +210,10 @@ export function AppAccessGate() {
       <Show when={splashShown()}>
         <AppLoadingScreen
           label={t("app.loading")}
+          title={t("app.loading")}
+          scene={startupLoadingScene()}
           ready={splashReady()}
-          quickExit={!splashPlaysThrough}
+          exit={splashExit()}
           onMountViews={() => setSplashOpen(true)}
           onExited={() => {
             startupSplashPlayed = true;

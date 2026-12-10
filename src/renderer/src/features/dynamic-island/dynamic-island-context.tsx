@@ -20,8 +20,10 @@ const DynamicIsland = createSimpleContext({
     const coordinator = new DynamicIslandCoordinator(islandText);
     const connectedServers = new Set(["local"]);
     let presentationScheduled = false;
+    let publishedPresentation: string | undefined;
     let lastPublishedAt = Number.NEGATIVE_INFINITY;
     let publishTimer: ReturnType<typeof setTimeout> | undefined;
+    let publishWakeToken = 0;
 
     function serverOrder(): string[] {
       const activeId = activeServerId();
@@ -40,21 +42,45 @@ const DynamicIsland = createSimpleContext({
       return ordered.filter((serverId) => !muted.has(serverId) && isDynamicIslandServerVisible(choices, serverId));
     }
 
+    function islandCanShow(): boolean {
+      const info = platform.appInfo();
+      return info !== null && info.dynamicIslandUnavailable !== true && generalSettings().macBookNotch;
+    }
+
+    function sendPresentation(): void {
+      clearTimeout(publishTimer);
+      presentationScheduled = false;
+      publishTimer = undefined;
+      lastPublishedAt = performance.now();
+      const presentation = coordinator.presentation(serverOrder());
+      const serialized = JSON.stringify(presentation);
+      if (serialized === publishedPresentation) return;
+      publishedPresentation = serialized;
+      void dynamicIslandPort()
+        .dynamicIsland.publishPresentation(presentation)
+        .catch(() => {
+          if (publishedPresentation === serialized) publishedPresentation = undefined;
+        });
+    }
+
     function publishPresentation(): void {
-      if (platform.landingPreview || platform.chatWindow || presentationScheduled) return;
+      if (platform.landingPreview || platform.secondaryWindow || presentationScheduled) return;
+      if (!untrack(islandCanShow)) return;
       presentationScheduled = true;
-      const send = () => {
-        presentationScheduled = false;
-        publishTimer = undefined;
-        lastPublishedAt = performance.now();
-        const presentation = coordinator.presentation(serverOrder());
-        void dynamicIslandPort()
-          .dynamicIsland.publishPresentation(presentation)
-          .catch(() => undefined);
-      };
       const wait = lastPublishedAt + PUBLISH_INTERVAL_MS - performance.now();
-      if (wait > 0) publishTimer = setTimeout(send, wait);
-      else queueMicrotask(send);
+      if (wait <= 0) {
+        queueMicrotask(sendPresentation);
+        return;
+      }
+      publishTimer = setTimeout(sendPresentation, wait);
+      publishWakeToken += 1;
+      void dynamicIslandPort()
+        .dynamicIsland.requestPublishWake({ token: publishWakeToken, delayMs: wait })
+        .catch(() => undefined);
+    }
+
+    function wakePublish(token: number): void {
+      if (token === publishWakeToken && publishTimer !== undefined) sendPresentation();
     }
     onCleanup(() => clearTimeout(publishTimer));
 
@@ -81,14 +107,14 @@ const DynamicIsland = createSimpleContext({
     createEffect(
       () => {
         const settings = generalSettings();
-        return `${settings.macBookNotchNewServers}:${JSON.stringify(settings.macBookNotchServers)}`;
+        return `${islandCanShow()}:${settings.macBookNotchNewServers}:${JSON.stringify(settings.macBookNotchServers)}`;
       },
       () => publishPresentation(),
       { defer: true },
     );
 
-    onSettled(() =>
-      dynamicIslandPort().agent.onScopedEvent((event) => {
+    onSettled(() => {
+      const stopEvents = dynamicIslandPort().agent.onScopedEvent((event) => {
         flush(() => {
           const server = servers().find((candidate) => candidate.id === event.serverId);
           if (server?.kind === "remote" && server.state !== "online") return;
@@ -96,8 +122,13 @@ const DynamicIsland = createSimpleContext({
           coordinator.applyEvent(event, activeServerId());
           publishPresentation();
         });
-      }),
-    );
+      });
+      const stopWakes = dynamicIslandPort().dynamicIsland.onPublishWake(wakePublish);
+      return () => {
+        stopEvents();
+        stopWakes();
+      };
+    });
 
     return {
       dynamicIslandCoordinator: coordinator,

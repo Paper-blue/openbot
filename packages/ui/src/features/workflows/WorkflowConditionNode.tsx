@@ -1,7 +1,9 @@
 import { AGENT_REASONING_EFFORTS, type AgentModelId, type AgentReasoningEffort } from "@openbot/contracts/ipc";
+import type { AppTextKey } from "@openbot/i18n";
 import { Button, CircleCheck, Play, Split, Textarea } from "@openbot/ui";
 import { createMemo, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
+import { AnswerAction, AnswerProblems, useAnswerText } from "./workflow-answer-parts";
 import { BRANCH_NAME, resultValue, useBoard } from "./workflow-board";
 import { defaultWorkflowModel } from "./workflow-model";
 import { EffortPill, ModelPill, modelOption } from "./workflow-model-pills";
@@ -14,12 +16,14 @@ import {
   NodeToolbar,
   oneOf,
   Port,
+  RunReason,
   useField,
   useLocked,
   useStepRun,
   useTextField,
   type WfProvider,
 } from "./workflow-node-parts";
+import { StepSettingsAction } from "./workflow-step-settings";
 
 const BRANCHES = ["yes", "no"] as const;
 
@@ -44,23 +48,36 @@ export function ConditionNode(props: { id: string; rule?: string }) {
   const tab = createMemo(
     (): WfProvider => provider() || chosen()?.provider || defaultWorkflowModel(board.catalogs())?.provider || "codex",
   );
+  const [check] = useAnswerText(() => props.id, "check");
+  const checked = () => board.catalogs().answers === true && check().trim() !== "";
   const [locked, setLocked] = useLocked(() => props.id);
   const run = useStepRun(untrack(() => props.id));
-  const taken = () => (run.running() ? undefined : resultValue(board.shown(props.id)));
+  const runReason = (): AppTextKey | undefined => {
+    if (locked()) return "workflow.node.reason.locked";
+    if (!board.connected(props.id, "in", "text")) return "workflow.node.missingInput";
+    return board.waitsForEarlier(props.id) ? "workflow.node.reason.earlier" : undefined;
+  };
+  const taken = () => {
+    if (run.running()) return undefined;
+    const shown = board.shown(props.id);
+    return shown?.branch ?? resultValue(shown);
+  };
   return (
     <NodeShell
       action={
-        <Button
-          class="wfn-run"
-          fullWidth
-          loading={run.running()}
-          loadingLabel={t("workflow.node.running")}
-          disabled={locked() || !board.connected(props.id, "in", "text")}
-          onClick={run.start}
-        >
-          {t("workflow.node.run")}
-          <Play aria-hidden="true" />
-        </Button>
+        <RunReason reason={runReason()}>
+          <Button
+            class="wfn-run"
+            fullWidth
+            loading={run.running()}
+            loadingLabel={t("workflow.node.running")}
+            disabled={runReason() !== undefined}
+            onClick={run.start}
+          >
+            {t("workflow.node.run")}
+            <Play aria-hidden="true" />
+          </Button>
+        </RunReason>
       }
       id={props.id}
       label={t("workflow.condition.title")}
@@ -68,44 +85,52 @@ export function ConditionNode(props: { id: string; rule?: string }) {
       kind="condition"
       inputs={["text"]}
       requires
-      toolbar={<NodeToolbar id={props.id} name={t("workflow.condition.name")} locked={locked()} onLock={setLocked} />}
+      toolbar={
+        <NodeToolbar id={props.id} name={t("workflow.condition.name")} locked={locked()} onLock={setLocked}>
+          <AnswerAction id={props.id} field="check" locked={locked()} />
+          <StepSettingsAction id={props.id} kind="condition" />
+        </NodeToolbar>
+      }
     >
-      <Field class="wfn-block-field">
-        <Textarea
-          class="wfn-input"
-          aria-label={t("workflow.condition.rule")}
-          placeholder={t("workflow.condition.rulePlaceholder")}
-          readonly={locked()}
-          value={rule()}
-          onValueChange={setRule}
-        />
-        <div class="wfn-field-foot wfn-condition-foot">
-          <ModelPill
-            provider={tab()}
-            value={model()}
-            placeholder={t("workflow.model.auto")}
-            disabled={locked()}
-            onChange={(next, nextProvider) => {
-              const options = modelOption(models(), next);
-              const current = effort();
-              const keep = current !== "" && options?.supportedReasoningEfforts.includes(current);
-              board.setFields(props.id, {
-                model: next,
-                provider: nextProvider,
-                ...(keep ? {} : { effort: options?.defaultReasoningEffort ?? "medium" }),
-              });
-            }}
+      <Show when={!checked()}>
+        <Field class="wfn-block-field">
+          <Textarea
+            class="wfn-input"
+            aria-label={t("workflow.condition.rule")}
+            placeholder={t("workflow.condition.rulePlaceholder")}
+            readonly={locked()}
+            value={rule()}
+            onValueChange={setRule}
           />
-          <Show when={model()}>
-            <EffortPill
-              efforts={chosen()?.supportedReasoningEfforts ?? []}
-              value={effort() || chosen()?.defaultReasoningEffort || "medium"}
+          <div class="wfn-field-foot wfn-condition-foot">
+            <ModelPill
+              provider={tab()}
+              value={model()}
+              placeholder={t("workflow.model.auto")}
               disabled={locked()}
-              onChange={setEffort}
+              onChange={(next, nextProvider) => {
+                const options = modelOption(models(), next);
+                const current = effort();
+                const keep = current !== "" && options?.supportedReasoningEfforts.includes(current);
+                board.setFields(props.id, {
+                  model: next,
+                  provider: nextProvider,
+                  ...(keep ? {} : { effort: options?.defaultReasoningEffort ?? "medium" }),
+                });
+              }}
             />
-          </Show>
-        </div>
-      </Field>
+            <Show when={model()}>
+              <EffortPill
+                efforts={chosen()?.supportedReasoningEfforts ?? []}
+                value={effort() || chosen()?.defaultReasoningEffort || "medium"}
+                disabled={locked()}
+                onChange={setEffort}
+              />
+            </Show>
+          </div>
+        </Field>
+      </Show>
+      <AnswerProblems id={props.id} />
       <For each={BRANCHES}>
         {(branch) => (
           <div

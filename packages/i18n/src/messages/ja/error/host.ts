@@ -24,7 +24,9 @@ export const messages = {
   "error.host.noServer": "このコンピューターには変更できるサーバーがありません。",
   "error.host.identityLocalOnly": "サーバーの名前とロゴは、サーバーを実行しているコンピューターでのみ変更できます。",
   "error.host.timezoneInvalid": "このタイムゾーンは不明です。",
+  "error.host.signalHomeUnknown": "この Signal サーバーは利用できません。",
   "error.host.turnLimitInvalid": "このスレッド数の上限は無効です。",
+  "error.host.agentLimitInvalid": "このエージェント数の上限は無効です。",
   "error.host.maintenanceInterrupted":
     "ホストのメンテナンスが中断されました。再試行する前に、アプリケーションを確認し、ホストの状態をリセットしてください。",
   "error.host.updateFailed":
@@ -34,5 +36,6 @@ export const messages = {
     "テナントの停止がタイムアウトしました。アプリケーションの置き換えは開始されていません。",
   "error.host.tenantHealthMissing":
     "再起動後のテナントの正常性レポートがないか、異常です。次の更新の前に、テナントのセッションを確認してください。",
+  "error.host.sharedInstructionsInvalid": "このテキストは無効か、長すぎます。",
   "error.host.personalityInvalid": "この応答スタイルは不明です。",
 } as const satisfies PartialTranslation<typeof source>;

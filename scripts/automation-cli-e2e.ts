@@ -11,6 +11,7 @@ import {
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
 import { ContextResetBusyError } from "@openbot/contracts/team-protocol/context-reset-v1";
+import { registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { AgentSettingsRefused } from "../src/backend/agent/agent-settings-refused";
 import { AutomationServer, type UpdatedAgent } from "../src/main/automation-server";
@@ -50,6 +51,15 @@ const agents = [
     model: "claude-sonnet-5-5",
     reasoningEffort: "high",
   },
+  {
+    id: "agent-cy",
+    name: "Cy",
+    allowAutomation: true,
+    provider: "codex",
+    model: "gpt-6.2-astra",
+    reasoningEffort: "high",
+    providerAccountId: "a1111111111111111",
+  },
 ] as const;
 function model(
   provider: AgentModelOption["provider"],
@@ -63,11 +73,14 @@ const models = [
   model("claude", "claude-sonnet-5-5", "high", ["low", "medium", "high"]),
   model("claude", "claude-opus-5-5", "high", ["low", "medium", "high", "max"]),
   model("codex", "gpt-5.5", "medium", ["low", "medium"]),
+  model("opencode", "opencode/big-pickle", "medium", ["low", "medium"]),
 ];
+const secondAccountModels = [model("codex", "gpt-6.2-astra", "medium", ["low", "medium", "high", "max"])];
 const deliveries = new Map<string, FakeDelivery>();
 const updates: UpdateAgentInput[] = [];
 const cleared: string[] = [];
 let busy = false;
+let approvalCommand: string | null = null;
 let automationRunsPerHour = DEFAULT_AGENT_DEFAULTS.automationRunsPerHour;
 
 function deliveryState(
@@ -88,7 +101,13 @@ const options: ConstructorParameters<typeof AutomationServer>[0] = {
   root,
   listAgents: () => agents,
   agentDefaults: () => ({ ...DEFAULT_AGENT_DEFAULTS, automationRunsPerHour }),
-  listModels: () => models,
+  agentModels: (choice) =>
+    choice.provider === "codex" && choice.providerAccountId === "a1111111111111111"
+      ? [...models, ...secondAccountModels]
+      : models,
+  poolModel: (provider, id) =>
+    provider === "codex" && id === "gpt-pool-1" ? model("codex", "gpt-pool-1", "medium", ["low", "medium"]) : undefined,
+  providerStatuses: () => [{ id: "opencode", state: "not-installed", message: null }],
   listRoutines: () => [],
   runRoutine: () => Effect.die(new Error("No routine runs in this test.")),
   sendMessage: (input) => {
@@ -117,7 +136,23 @@ const options: ConstructorParameters<typeof AutomationServer>[0] = {
     const waiting = newest?.agentId === agentId && (newest.outcome === "person" || newest.outcome === "behind");
     return {
       prompts: [],
-      approvals: [],
+      approvals:
+        waiting && approvalCommand
+          ? [
+              {
+                requestId: "approval-1",
+                agentId,
+                threadId: "thread-ada",
+                turnId: "turn-ada",
+                kind: "command" as const,
+                command: approvalCommand,
+                cwd: null,
+                reason: null,
+                grantRoot: null,
+                permissions: null,
+              },
+            ]
+          : [],
       browserTakeovers: waiting ? [{ requestId: "takeover-1", requiresOpenBot: true }] : [],
     };
   },
@@ -190,6 +225,17 @@ async function check(name: string, args: string[], expectCode: number, test: (ru
   checks.push({ name, passed: run.code === expectCode && test(run), detail: run });
 }
 const parsed = (run: Run) => JSON.parse(run.stdout);
+async function postSettings(agentId: string, body: Pick<UpdateAgentInput, "reasoningEffort">): Promise<number> {
+  const url = readFileSync(join(root, "url"), "utf8").trim();
+  const bearer = readFileSync(join(root, "token"), "utf8").trim();
+  const response = await fetch(`${url}/v1/agents/${agentId}/settings`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  outputs.push(await response.text());
+  return response.status;
+}
 
 try {
   await Effect.runPromise(server.sync());
@@ -197,7 +243,7 @@ try {
 
   await check("list shows only agents with Local scripts", ["list", "--json"], 0, (run) => {
     const value = parsed(run);
-    return value.ok === true && value.agents.length === 1 && value.agents[0].name === "Ada";
+    return value.ok === true && value.agents.map((agent: { name: string }) => agent.name).join(",") === "Ada,Cy";
   });
   await check("run without --wait returns the queued delivery", ["run", "ada", "hello", "--json"], 0, (run) => {
     const value = parsed(run);
@@ -280,12 +326,36 @@ try {
     const update = updates.at(-1);
     return update?.provider === "codex" && update.model === "gpt-5.5" && update.reasoningEffort === "medium";
   });
+  await check(
+    "set-model accepts a model of a pooled account",
+    ["agent", "set-model", "Ada", "gpt-pool-1", "--provider", "codex"],
+    0,
+    () => updates.at(-1)?.provider === "codex" && updates.at(-1)?.model === "gpt-pool-1",
+  );
+  const effortStatus = await postSettings("agent-cy", { reasoningEffort: "max" });
+  checks.push({
+    name: "an effort change checks the models of the agent's own account",
+    passed: effortStatus === 200 && updates.at(-1)?.agentId === "agent-cy" && updates.at(-1)?.reasoningEffort === "max",
+    detail: { effortStatus, update: updates.at(-1) },
+  });
   const updateCount = updates.length;
+  await check(
+    "a model of another account is not available to an agent on the default account",
+    ["agent", "set-model", "Ada", "gpt-6.2-astra"],
+    1,
+    (run) => run.stderr.includes("gpt-6.2-astra") && updates.length === updateCount,
+  );
   await check(
     "an effort that the model does not support exits 1",
     ["agent", "set-model", "Ada", "claude-sonnet-5-5", "--effort", "max"],
     1,
     (run) => run.stderr.includes("max") && updates.length === updateCount,
+  );
+  await check(
+    "a model of a provider that is not installed exits 1 with the reason",
+    ["agent", "set-model", "Ada", "opencode/big-pickle"],
+    1,
+    (run) => run.stderr.includes("OpenCode is not installed.") && updates.length === updateCount,
   );
   await check(
     "an unexpected update failure exits 1 without its detail",
@@ -311,6 +381,24 @@ try {
   await check("a raised limit accepts the next message at once", ["run", "Ada", "hello"], 0, () => {
     return deliveries.size === beforeLimit + 1;
   });
+  automationRunsPerHour = 10;
+  const shortVaultPassword = "nt-ad";
+  registerSecretValue(shortVaultPassword, { allowShort: true });
+  registerSecretValue("gentI", { allowShort: true });
+  approvalCommand = `echo ${shortVaultPassword}`;
+  await check("a short saved secret inside an agent ID keeps the ID in the list", ["list", "--json"], 0, (run) => {
+    return parsed(run).agents[0]?.id === "agent-ada";
+  });
+  await check(
+    "a short saved secret inside an agent ID still finds the agent by ID and redacts the approval",
+    ["run", "agent-ada", "ask me", "--wait", "--json"],
+    3,
+    (run) => {
+      const approval = parsed(run).pending.approvals[0];
+      return approval?.agentId === "agent-ada" && approval.command === "echo [redacted]";
+    },
+  );
+  approvalCommand = null;
   busy = true;
   await check("a refused update exits 1 with its reason", ["agent", "set-account", "Ada", "default"], 1, (run) => {
     return run.stderr.includes("Wait until the agent is idle.");

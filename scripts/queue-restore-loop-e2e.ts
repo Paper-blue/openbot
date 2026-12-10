@@ -13,6 +13,7 @@ import type { HostMemory } from "../src/backend/host-memory";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/queue-restore-loop-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-queue-restore-loop-"));
@@ -228,6 +229,7 @@ const memory: HostMemory = {
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   userControlTabFor: () => null,
@@ -265,8 +267,7 @@ function logEntries(): Array<{
   at: number;
 }> {
   if (!existsSync(processLog)) return [];
-  return readFileSync(processLog, "utf8")
-    .split("\n")
+  return completeLines(readFileSync(processLog, "utf8"))
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
